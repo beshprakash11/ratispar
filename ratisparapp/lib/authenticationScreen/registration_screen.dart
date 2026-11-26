@@ -1,16 +1,17 @@
-import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:xbsdating/controllers/authentication_controller.dart';
-import 'package:xbsdating/widgets/custom_text_field_widget.dart';
+import 'package:ratispar/view_models/auth_view_model.dart';
+import 'package:ratispar/widgets/custom_text_field_widget.dart';
+import 'package:ratispar/widgets/picked_photo_provider.dart';
 
 class RegistrationScreen extends StatefulWidget {
-  const RegistrationScreen({Key? key}) : super(key: key);
+  const RegistrationScreen({super.key});
 
   @override
-  _RegistrationScreenState createState() => _RegistrationScreenState();
+  State<RegistrationScreen> createState() => _RegistrationScreenState();
 }
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
@@ -65,12 +66,81 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   TextEditingController ethnicityTextEditingController =
       TextEditingController();
 
-  bool showProgressBar = false;
+  final authViewModel = Get.find<AuthViewModel>();
+  final registrationViewModel = RegistrationViewModel();
+  Map<String, TextEditingController> get _form => {
+        'name': nameTextEditingController,
+        'age': ageTextEditingController,
+        'gender': genderTextEditingController,
+        'phoneNo': phoneNoTextEditingController,
+        'city': cityTextEditingController,
+        'country': countryTextEditingController,
+        'profileHeading': profileHeadingTextEditingController,
+        'lookingForInaPartner': lookingForInaPartnerTextEditingController,
+        'height': heightTextEditingController,
+        'weight': weightTextEditingController,
+        'bodyType': bodyTypeTextEditingController,
+        'drink': drinkingTextEditingController,
+        'smoke': smokeTextEditingController,
+        'martialStatus': martilStatusTextEditingController,
+        'haveChildren': haveChildrenTextEditingController,
+        'noOfChildren': noOfChildrenTextEditingController,
+        'profession': professionTextEditingController,
+        'employmentStatus': employmentStatusTextEditingController,
+        'income': incomeTextEditingController,
+        'livingSituatin': livingSituationTextEditingController,
+        'willingToRelocate': willingToRelocateTextEditingController,
+        'relationshipYouAreLookingFor':
+            relationshipYouAreLookingForTextEditingController,
+        'nationality': nationalityTextEditingController,
+        'education': educationTextEditingController,
+        'languageSpoken': languageSpokenTextEditingController,
+        'religion': religionTextEditingController,
+        'ethnicity': ethnicityTextEditingController,
+      };
 
-  // auth controller
-  var authController = AuthenticationController.authController;
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    emailTextEditingController.dispose();
+    passwordTextEditingController.dispose();
+    for (final controller in _form.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
+    try {
+      await registrationViewModel.pickImage(source);
+    } catch (failure) {
+      if (mounted) Get.snackbar('Image unavailable', failure.toString());
+    }
+  }
+
+  Future<void> _register() async {
+    if (authViewModel.busy.value) return;
+    try {
+      await authViewModel.register(
+        imageProfile: registrationViewModel.image.value,
+        email: emailTextEditingController.text.trim(),
+        password: passwordTextEditingController.text.trim(),
+        profile: _form
+            .map((key, controller) => MapEntry(key, controller.text.trim())),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      Get.snackbar('Account Created', 'Your account has been created.');
+    } catch (failure) {
+      if (mounted)
+        Get.snackbar('Account Creation Unsuccessful', failure.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _buildForm(context));
+
+  Widget _buildForm(BuildContext context) {
+    final image = registrationViewModel.image.value;
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -103,7 +173,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             ),
 
             //choose image avatar
-            authController.imageFile == null
+            image == null
                 ? const CircleAvatar(
                     radius: 80,
                     backgroundImage: AssetImage("images/profile_avatar.jpg"),
@@ -117,11 +187,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                       color: Colors.grey,
                       image: DecorationImage(
                         fit: BoxFit.fitHeight,
-                        image: FileImage(
-                          File(
-                            authController.imageFile!.path,
-                          ),
-                        ),
+                        image: pickedPhotoProvider(image.path),
                       ),
                     ),
                   ),
@@ -135,12 +201,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 IconButton(
-                  onPressed: () async {
-                    await authController.pickImageFileFormGallery();
-                    setState(() {
-                      authController.imageFile;
-                    });
-                  },
+                  onPressed: () => _pickImage(ImageSource.gallery),
                   icon: const Icon(
                     Icons.image_outlined,
                     color: Colors.grey,
@@ -148,12 +209,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () async {
-                    await authController.captureImageFromPhoneCamera();
-                    setState(() {
-                      authController.imageFile;
-                    });
-                  },
+                  onPressed: () => _pickImage(ImageSource.camera),
                   icon: const Icon(
                     Icons.camera_outlined,
                     color: Colors.grey,
@@ -701,154 +757,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     Radius.circular(12),
                   )),
               child: InkWell(
-                onTap: () async {
-                  if (authController.imageFile != null) {
-                    if (
-                        //Personal info
-                        emailTextEditingController.text.trim().isNotEmpty &&
-                            passwordTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            nameTextEditingController.text.trim().isNotEmpty &&
-                            ageTextEditingController.text.trim().isNotEmpty &&
-                            genderTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            phoneNoTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            cityTextEditingController.text.trim().isNotEmpty &&
-                            countryTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            profileHeadingTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            lookingForInaPartnerTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-
-                            //Appearance
-                            heightTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            weightTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            bodyTypeTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-
-                            //Life style
-                            drinkingTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            smokeTextEditingController.text.trim().isNotEmpty &&
-                            martilStatusTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            haveChildrenTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            noOfChildrenTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            professionTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            employmentStatusTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            incomeTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            livingSituationTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            willingToRelocateTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            relationshipYouAreLookingForTextEditingController
-                                .text
-                                .trim()
-                                .isNotEmpty &&
-
-                            //Background - cultural values
-                            nationalityTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            educationTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            languageSpokenTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            religionTextEditingController.text
-                                .trim()
-                                .isNotEmpty &&
-                            ethnicityTextEditingController.text
-                                .trim()
-                                .isNotEmpty) {
-                      setState(() {
-                        showProgressBar = true;
-                      });
-                      await authController.createNewUserAccount(
-                        //Personal info
-                        authController.profileImage!,
-                        emailTextEditingController.text.trim(),
-                        passwordTextEditingController.text.trim(),
-                        nameTextEditingController.text.trim(),
-                        ageTextEditingController.text.trim(),
-                        genderTextEditingController.text.trim(),
-                        phoneNoTextEditingController.text.trim(),
-                        cityTextEditingController.text.trim(),
-                        countryTextEditingController.text.trim(),
-                        profileHeadingTextEditingController.text.trim(),
-                        lookingForInaPartnerTextEditingController.text.trim(),
-
-                        //Appearance
-                        heightTextEditingController.text.trim(),
-                        weightTextEditingController.text.trim(),
-                        bodyTypeTextEditingController.text.trim(),
-
-                        //Life style
-                        drinkingTextEditingController.text.trim(),
-                        smokeTextEditingController.text.trim(),
-                        martilStatusTextEditingController.text.trim(),
-                        haveChildrenTextEditingController.text.trim(),
-                        noOfChildrenTextEditingController.text.trim(),
-                        professionTextEditingController.text.trim(),
-                        employmentStatusTextEditingController.text.trim(),
-                        incomeTextEditingController.text.trim(),
-                        livingSituationTextEditingController.text.trim(),
-                        willingToRelocateTextEditingController.text.trim(),
-                        relationshipYouAreLookingForTextEditingController.text
-                            .trim(),
-
-                        //Background - cultural values
-                        nationalityTextEditingController.text.trim(),
-                        educationTextEditingController.text.trim(),
-                        languageSpokenTextEditingController.text.trim(),
-                        religionTextEditingController.text.trim(),
-                        ethnicityTextEditingController.text.trim(),
-                      );
-                      setState(() {
-                        showProgressBar = false;
-                        authController.imageFile = null;
-                      });
-                    } else {
-                      Get.snackbar(
-                        "A field is Empty",
-                        "Please fill out all field in text fields.",
-                      );
-                    }
-                  } else {
-                    Get.snackbar(
-                      "Image File Missing",
-                      "Please pick image form gallery or capture with Camera",
-                    );
-                  }
-                },
+                onTap: _register,
                 child: const Center(
                   child: Text(
                     "Create Account",
@@ -896,7 +805,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               height: 16,
             ),
 
-            showProgressBar == true
+            authViewModel.busy.value
                 ? const CircularProgressIndicator(
                     valueColor: AlwaysStoppedAnimation<Color>(Colors.pink),
                   )

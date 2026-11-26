@@ -1,48 +1,64 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:xbsdating/pushNotificationSystem/push_notification_system.dart';
-import 'package:xbsdating/tabScreens/favorite_sent_favorite_recieved_screen.dart';
-import 'package:xbsdating/tabScreens/like_sent_like_recived_screen.dart';
-import 'package:xbsdating/tabScreens/swipping_screen.dart';
-import 'package:xbsdating/tabScreens/user_details_screen.dart';
-import 'package:xbsdating/tabScreens/view_sent_view_received_screen.dart';
+import 'package:get/get.dart';
+import 'package:ratispar/repositories/notification_repository.dart';
+import 'package:ratispar/repositories/profile_repository.dart';
+import 'package:ratispar/view_models/home_view_model.dart';
+import 'package:ratispar/pushNotificationSystem/push_notification_system.dart';
+import 'package:ratispar/tabScreens/favorite_sent_favorite_recieved_screen.dart';
+import 'package:ratispar/tabScreens/like_sent_like_recived_screen.dart';
+import 'package:ratispar/tabScreens/swipping_screen.dart';
+import 'package:ratispar/tabScreens/user_details_screen.dart';
+import 'package:ratispar/tabScreens/view_sent_view_received_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({super.key, required this.userId});
+
+  final String userId;
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int screenIndex = 0;
-  List tabScreensList = [
-    const SwippingScreen(),
+  late final _viewModel = HomeViewModel(
+    widget.userId,
+    Get.find<ProfileRepository>(),
+    Get.find<NotificationRepository>(),
+  );
+
+  late final _tabs = <Widget>[
+    SwippingScreen(viewModel: _viewModel.discovery),
     const ViewSentViewReceivedScreen(),
     const FavoriteSentFavoriteRecievedScreen(),
     const LikeSentLikeRecivedScreen(),
-    UserDetailsScreen(
-      userID: FirebaseAuth.instance.currentUser!.uid,
-    ),
+    UserDetailsScreen(userID: widget.userId),
   ];
 
   @override
   void initState() {
     super.initState();
-    PushNotificationSystem notificationSystem = PushNotificationSystem();
-    notificationSystem.generateDeviceRegistrationToken();
-    notificationSystem.whenNotificationReceived(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _viewModel.start((senderId, profile) {
+        if (mounted) showProfileNotification(context, senderId, profile);
+      });
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    _viewModel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(_buildHome);
+
+  Widget _buildHome() {
+    final screenIndex = _viewModel.selectedTab.value;
     return Scaffold(
       bottomNavigationBar: BottomNavigationBar(
-        onTap: (indexNumber) {
-          setState(() {
-            screenIndex = indexNumber;
-          });
-        },
+        onTap: (index) => _viewModel.selectedTab.value = index,
         type: BottomNavigationBarType.fixed,
         backgroundColor: Colors.black,
         selectedItemColor: Colors.white,
@@ -95,7 +111,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: tabScreensList[screenIndex],
+      body: _tabs[screenIndex],
     );
   }
 }

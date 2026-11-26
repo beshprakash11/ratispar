@@ -1,56 +1,48 @@
-import 'dart:io';
-
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:xbsdating/controllers/profile-controller.dart';
-import 'package:xbsdating/global.dart';
-import 'package:xbsdating/tabScreens/user_details_screen.dart';
+import 'package:ratispar/repositories/profile_repository.dart';
+import 'package:ratispar/view_models/discovery_view_model.dart';
+import 'package:ratispar/tabScreens/user_details_screen.dart';
 
 class SwippingScreen extends StatefulWidget {
-  const SwippingScreen({super.key});
+  const SwippingScreen({super.key, required this.viewModel});
+
+  final DiscoveryViewModel viewModel;
 
   @override
-  _SwippingScreenState createState() => _SwippingScreenState();
+  State<SwippingScreen> createState() => _SwippingScreenState();
 }
 
 class _SwippingScreenState extends State<SwippingScreen> {
-  ProfileController profileController = Get.put(ProfileController());
-  String senderName = "";
+  DiscoveryViewModel get viewModel => widget.viewModel;
+  final _pages = PageController();
 
-  startChattingInWhatsApp(String receiverPhoneNummber) async {
-    var amdrpodUrl =
-        "whatsapp://send?phone=$receiverPhoneNummber&text=Hi, I found your profile on dating app.";
-    var iosUrl =
-        "https://wa.me/$receiverPhoneNummber?text=${Uri.parse("Hi, I found your profile on dating app.")}";
-
+  Future<void> startChattingInWhatsApp(String phoneNumber) async {
     try {
-      if (Platform.isIOS) {
-        await launchUrl((Uri.parse(iosUrl)));
-      } else {
-        await launchUrl((Uri.parse(amdrpodUrl)));
-      }
+      if (await viewModel.openChat(phoneNumber)) return;
     } on Exception {
-      showDialog(
-        context: context,
-        builder: (BuildContext conttext) {
-          return AlertDialog(
-            title: const Text("WhatsApp Not found"),
-            content: const Text("WhatsApp is not installed"),
-            actions: [
-              TextButton(
-                onPressed: () => Get.back(),
-                child: const Text("Ok"),
-              )
-            ],
-          );
-        },
-      );
+      // Show the same message when the platform cannot open WhatsApp.
     }
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('WhatsApp unavailable'),
+        content: const Text('Could not open WhatsApp.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
   }
 
-  applyFilter() {
+  void applyFilter() {
+    var gender = viewModel.gender;
+    var country = viewModel.country;
+    var minimumAge = viewModel.minimumAge;
     showDialog(
       context: context,
       builder: (BuildContext context) {
@@ -67,7 +59,7 @@ class _SwippingScreenState extends State<SwippingScreen> {
                     scrollDirection: Axis.horizontal,
                     child: DropdownButton<String>(
                       hint: const Text("Select gender"),
-                      value: choosenGender,
+                      value: gender,
                       underline: Container(),
                       items: [
                         "Male",
@@ -86,7 +78,7 @@ class _SwippingScreenState extends State<SwippingScreen> {
                       }).toList(),
                       onChanged: (String? value) {
                         setState(() {
-                          choosenGender = value;
+                          gender = value;
                         });
                       },
                     ),
@@ -100,7 +92,7 @@ class _SwippingScreenState extends State<SwippingScreen> {
                     scrollDirection: Axis.horizontal,
                     child: DropdownButton<String>(
                       hint: const Text("Select country"),
-                      value: choosenCountry,
+                      value: country,
                       underline: Container(),
                       items: [
                         "France",
@@ -123,7 +115,7 @@ class _SwippingScreenState extends State<SwippingScreen> {
                       }).toList(),
                       onChanged: (String? value) {
                         setState(() {
-                          choosenCountry = value;
+                          country = value;
                         });
                       },
                     ),
@@ -137,7 +129,7 @@ class _SwippingScreenState extends State<SwippingScreen> {
                     scrollDirection: Axis.horizontal,
                     child: DropdownButton<String>(
                       hint: const Text("Select age"),
-                      value: chooseAge,
+                      value: minimumAge,
                       underline: Container(),
                       items: ["18", "25", "30", "35", "40", "45", "50", "55"]
                           .map((value) {
@@ -153,7 +145,7 @@ class _SwippingScreenState extends State<SwippingScreen> {
                       }).toList(),
                       onChanged: (String? value) {
                         setState(() {
-                          chooseAge = value;
+                          minimumAge = value;
                         });
                       },
                     ),
@@ -166,7 +158,10 @@ class _SwippingScreenState extends State<SwippingScreen> {
                 ElevatedButton(
                   onPressed: () {
                     Get.back();
-                    profileController.getResults();
+                    viewModel.gender = gender;
+                    viewModel.country = country;
+                    viewModel.minimumAge = minimumAge;
+                    viewModel.refresh();
                   },
                   child: const Text("Done"),
                 ),
@@ -178,22 +173,10 @@ class _SwippingScreenState extends State<SwippingScreen> {
     );
   }
 
-  readCurrentUserData() async {
-    await FirebaseFirestore.instance
-        .collection("users")
-        .doc(currentUserID)
-        .get()
-        .then((dataSnapshot) {
-      setState(() {
-        senderName = dataSnapshot.data()!["name"].toString();
-      });
-    });
-  }
-
   @override
-  void initState() {
-    super.initState();
-    readCurrentUserData();
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
   }
 
   @override
@@ -201,13 +184,17 @@ class _SwippingScreenState extends State<SwippingScreen> {
     return Scaffold(
       body: Obx(
         () {
+          final error = viewModel.error.value;
+          final matches = viewModel.matches.toList();
+          if (error != null && matches.isEmpty) {
+            return Center(child: Text(error));
+          }
           return PageView.builder(
-            itemCount: profileController.allUsersProfileList.length,
-            controller: PageController(initialPage: 0, viewportFraction: 1),
+            itemCount: matches.length,
+            controller: _pages,
             scrollDirection: Axis.horizontal,
             itemBuilder: (context, index) {
-              final eachProfileInfo =
-                  profileController.allUsersProfileList[index];
+              final eachProfileInfo = matches[index];
               return SafeArea(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -243,9 +230,9 @@ class _SwippingScreenState extends State<SwippingScreen> {
                       // start User data
                       GestureDetector(
                         onTap: () {
-                          profileController.viewSentAndViewReceived(
+                          viewModel.interact(
                             eachProfileInfo.uid.toString(),
-                            senderName,
+                            ProfileInteraction.view,
                           );
                           //send user to profile person userDetailScreen
                           Get.to(
@@ -388,9 +375,9 @@ class _SwippingScreenState extends State<SwippingScreen> {
                           //favorite button
                           GestureDetector(
                             onTap: () {
-                              profileController.favoriteSentAndFavoriteReceived(
+                              viewModel.interact(
                                 eachProfileInfo.uid.toString(),
-                                senderName,
+                                ProfileInteraction.favorite,
                               );
                             },
                             child: Image.asset(
@@ -423,9 +410,9 @@ class _SwippingScreenState extends State<SwippingScreen> {
                           //like button
                           GestureDetector(
                             onTap: () {
-                              profileController.likeSentAndLikeReceived(
+                              viewModel.interact(
                                 eachProfileInfo.uid.toString(),
-                                senderName,
+                                ProfileInteraction.like,
                               );
                             },
                             child: Image.asset(

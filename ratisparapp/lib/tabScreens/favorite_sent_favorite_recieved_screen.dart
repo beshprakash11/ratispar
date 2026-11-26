@@ -1,72 +1,43 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:get/get.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widgets.dart';
-import 'package:xbsdating/global.dart';
+import 'package:ratispar/repositories/profile_repository.dart';
+import 'package:ratispar/view_models/auth_view_model.dart';
+import 'package:ratispar/view_models/activity_view_model.dart';
 
 class FavoriteSentFavoriteRecievedScreen extends StatefulWidget {
   const FavoriteSentFavoriteRecievedScreen({super.key});
 
   @override
-  _FavoriteSentFavoriteRecievedScreenState createState() =>
+  State<FavoriteSentFavoriteRecievedScreen> createState() =>
       _FavoriteSentFavoriteRecievedScreenState();
 }
 
 class _FavoriteSentFavoriteRecievedScreenState
     extends State<FavoriteSentFavoriteRecievedScreen> {
-  bool isFavoriteSetnClicked = true;
-  List<String> favoriteSentList = [];
-  List<String> favoriteReceivedtList = [];
-  List favoritesList = [];
-
-  getFavoriteListKeys() async {
-    if (isFavoriteSetnClicked) {
-      var favoriteSentDocument = await FirebaseFirestore.instance
-          .collection("users")
-          .doc(currentUserID.toString())
-          .collection("favoriteSent")
-          .get();
-      for (int i = 0; i < favoriteSentDocument.docs.length; i++) {
-        favoriteSentList.add(favoriteSentDocument.docs[i].id);
-      }
-      getKeysDataFromUsersCollection(favoriteSentList);
-    } else {
-      var favoriteReceivedDocument = await FirebaseFirestore.instance
-          .collection("users")
-          .doc(currentUserID.toString())
-          .collection("favoriteReceived")
-          .get();
-      for (int i = 0; i < favoriteReceivedDocument.docs.length; i++) {
-        favoriteReceivedtList.add(favoriteReceivedDocument.docs[i].id);
-      }
-      getKeysDataFromUsersCollection(favoriteReceivedtList);
-    }
-  }
-
-  getKeysDataFromUsersCollection(List<String> keysList) async {
-    var allUsersDocument =
-        await FirebaseFirestore.instance.collection("users").get();
-    for (int i = 0; i < allUsersDocument.docs.length; i++) {
-      for (int k = 0; k < keysList.length; k++) {
-        if (((allUsersDocument.docs[i].data() as dynamic)["uid"]) ==
-            keysList[k]) {
-          favoritesList.add(allUsersDocument.docs[i].data());
-        }
-      }
-    }
-    setState(() {
-      favoritesList;
-    });
-  }
+  final viewModel = ActivityViewModel(
+    Get.find<ProfileRepository>(),
+    Get.find<AuthViewModel>().userId.value!,
+    ProfileInteraction.favorite,
+  );
 
   @override
   void initState() {
     super.initState();
-    getFavoriteListKeys();
+    viewModel.select(sent: true);
   }
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    viewModel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _buildActivity(context));
+
+  Widget _buildActivity(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -74,23 +45,12 @@ class _FavoriteSentFavoriteRecievedScreenState
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             TextButton(
-              onPressed: () {
-                favoriteSentList.clear();
-                favoriteSentList = [];
-                favoriteReceivedtList.clear();
-                favoriteReceivedtList = [];
-                favoritesList.clear();
-                favoritesList = [];
-                setState(() {
-                  isFavoriteSetnClicked = true;
-                });
-                getFavoriteListKeys();
-              },
+              onPressed: () => viewModel.select(sent: true),
               child: Text(
                 "My Favorites",
                 style: TextStyle(
-                  color: isFavoriteSetnClicked ? Colors.grey : Colors.white,
-                  fontWeight: isFavoriteSetnClicked
+                  color: viewModel.isSent.value ? Colors.grey : Colors.white,
+                  fontWeight: viewModel.isSent.value
                       ? FontWeight.normal
                       : FontWeight.bold,
                   fontSize: 14,
@@ -104,23 +64,12 @@ class _FavoriteSentFavoriteRecievedScreenState
               ),
             ),
             TextButton(
-              onPressed: () {
-                favoriteSentList.clear();
-                favoriteSentList = [];
-                favoriteReceivedtList.clear();
-                favoriteReceivedtList = [];
-                favoritesList.clear();
-                favoritesList = [];
-                setState(() {
-                  isFavoriteSetnClicked = false;
-                });
-                getFavoriteListKeys();
-              },
+              onPressed: () => viewModel.select(sent: false),
               child: Text(
                 "I'm there Favorite!",
                 style: TextStyle(
-                  color: isFavoriteSetnClicked ? Colors.white : Colors.grey,
-                  fontWeight: isFavoriteSetnClicked
+                  color: viewModel.isSent.value ? Colors.white : Colors.grey,
+                  fontWeight: viewModel.isSent.value
                       ? FontWeight.bold
                       : FontWeight.normal,
                 ),
@@ -130,86 +79,93 @@ class _FavoriteSentFavoriteRecievedScreenState
         ),
         centerTitle: true,
       ),
-      body: favoritesList.isEmpty
-          ? _buildEmptyScreen()
-          : GridView.count(
-              crossAxisCount: 2,
-              padding: const EdgeInsets.all(8),
-              children: List.generate(
-                favoritesList.length,
-                (index) {
-                  return GridTile(
-                    child: Card(
-                      color: Colors.blue.shade200,
-                      child: GestureDetector(
-                        onTap: () {},
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: const BorderRadius.all(
-                              Radius.circular(10),
-                            ),
-                            image: DecorationImage(
-                              image: NetworkImage(
-                                favoritesList[index]["imageProfile"],
-                              ),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: Center(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Spacer(),
-
-                                  //name - age
-                                  Text(
-                                    "${favoritesList[index]["name"]} • ${favoritesList[index]["age"]}",
-                                    maxLines: 2,
-                                    style: const TextStyle(
-                                      overflow: TextOverflow.ellipsis,
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
+      body: viewModel.loading.value
+          ? const Center(child: CircularProgressIndicator())
+          : viewModel.error.value != null
+              ? Center(child: Text(viewModel.error.value!))
+              : viewModel.profiles.isEmpty
+                  ? _buildEmptyScreen()
+                  : GridView.count(
+                      crossAxisCount: 2,
+                      padding: const EdgeInsets.all(8),
+                      children: List.generate(
+                        viewModel.profiles.length,
+                        (index) {
+                          return GridTile(
+                            child: Card(
+                              color: Colors.blue.shade200,
+                              child: GestureDetector(
+                                onTap: () {},
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(10),
+                                    ),
+                                    image: DecorationImage(
+                                      image: NetworkImage(
+                                        viewModel.profiles[index]
+                                            ["imageProfile"],
+                                      ),
+                                      fit: BoxFit.cover,
                                     ),
                                   ),
-                                  const SizedBox(
-                                    height: 4,
-                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Center(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          const Spacer(),
 
-                                  //city-country
-                                  Row(
-                                    children: [
-                                      const Icon(
-                                        Icons.location_on_outlined,
-                                        color: Colors.white,
-                                        size: 16,
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          "${favoritesList[index]["city"]}, ${favoritesList[index]["country"]}",
-                                          maxLines: 2,
-                                          style: const TextStyle(
-                                            overflow: TextOverflow.ellipsis,
-                                            color: Colors.white,
-                                            fontSize: 14,
+                                          //name - age
+                                          Text(
+                                            "${viewModel.profiles[index]["name"]} • ${viewModel.profiles[index]["age"]}",
+                                            maxLines: 2,
+                                            style: const TextStyle(
+                                              overflow: TextOverflow.ellipsis,
+                                              color: Colors.white,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(
+                                            height: 4,
+                                          ),
+
+                                          //city-country
+                                          Row(
+                                            children: [
+                                              const Icon(
+                                                Icons.location_on_outlined,
+                                                color: Colors.white,
+                                                size: 16,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  "${viewModel.profiles[index]["city"]}, ${viewModel.profiles[index]["country"]}",
+                                                  maxLines: 2,
+                                                  style: const TextStyle(
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    color: Colors.white,
+                                                    fontSize: 14,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ],
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
                     ),
-                  );
-                },
-              ),
-            ),
     );
   }
 

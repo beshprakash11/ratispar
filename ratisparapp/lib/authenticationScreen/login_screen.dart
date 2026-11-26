@@ -1,26 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:xbsdating/authenticationScreen/registration_screen.dart';
-import 'package:xbsdating/controllers/authentication_controller.dart';
-import 'package:xbsdating/widgets/custom_text_field_widget.dart';
+import 'package:ratispar/authenticationScreen/registration_screen.dart';
+import 'package:ratispar/view_models/auth_view_model.dart';
+import 'package:ratispar/widgets/custom_text_field_widget.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({Key? key}) : super(key: key);
+  const LoginScreen({super.key});
 
   @override
-  _LoginScreenState createState() => _LoginScreenState();
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
   TextEditingController emailTextEditingController = TextEditingController();
   TextEditingController passwordTextEditingController = TextEditingController();
 
-  bool showProgressBar = false;
-
-  var authController = AuthenticationController.authController;
+  final authViewModel = Get.find<AuthViewModel>();
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    emailTextEditingController.dispose();
+    passwordTextEditingController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (authViewModel.busy.value) return;
+    try {
+      await authViewModel.signIn(
+        emailTextEditingController.text.trim(),
+        passwordTextEditingController.text.trim(),
+      );
+      Get.snackbar('Logged-in Successful', "You're logged-in successfully.");
+    } catch (failure) {
+      if (mounted) Get.snackbar('Login Unsuccessful', failure.toString());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Obx(() => _buildForm(context));
+
+  Widget _buildForm(BuildContext context) {
     return Scaffold(
       body: SingleChildScrollView(
         child: Column(
@@ -30,8 +50,16 @@ class _LoginScreenState extends State<LoginScreen> {
               height: 120,
             ),
             Image.asset(
-              "images/xlogo.png",
-              width: 300,
+              "icons/app_logo.png",
+              width: 180,
+              excludeFromSemantics: true,
+            ),
+            const Text(
+              "ratispar",
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const Text(
               "Welcome",
@@ -97,26 +125,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ),
               child: InkWell(
-                onTap: () async {
-                  if (emailTextEditingController.text.trim().isNotEmpty &&
-                      passwordTextEditingController.text.trim().isNotEmpty) {
-                    setState(() {
-                      showProgressBar = true;
-                    });
-                    await authController.loginUser(
-                      emailTextEditingController.text.trim(),
-                      passwordTextEditingController.text.trim(),
-                    );
-                    setState(() {
-                      showProgressBar = false;
-                    });
-                  } else {
-                    Get.snackbar(
-                      "Email or Password Missing",
-                      "Email and pssword filed should not be empty.",
-                    );
-                  }
-                },
+                onTap: _signIn,
                 child: const Center(
                   child: Text(
                     "Login",
@@ -168,7 +177,7 @@ class _LoginScreenState extends State<LoginScreen> {
               height: 24,
             ),
 
-            showProgressBar == true
+            authViewModel.busy.value
                 ? const CircularProgressIndicator(
                     valueColor: AlwaysStoppedAnimation<Color>(Colors.pink),
                   )

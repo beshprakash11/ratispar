@@ -1,11 +1,8 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 class Person {
   //Personal info
   String? uid;
   String? imageProfile;
   String? email;
-  String? password;
   String? name;
   int? age;
   String? gender;
@@ -47,7 +44,6 @@ class Person {
     this.uid,
     this.imageProfile,
     this.email,
-    this.password,
     this.name,
     this.age,
     this.gender,
@@ -84,17 +80,14 @@ class Person {
     this.ethnicity,
   });
 
-  static Person formDataSnapshot(DocumentSnapshot snapshot) {
-    var dataSnapshot = snapshot.data() as Map<String, dynamic>;
-
+  factory Person.fromJson(Map<String, dynamic> dataSnapshot) {
     return Person(
       //Personal info
       uid: dataSnapshot["uid"],
       name: dataSnapshot["name"],
       imageProfile: dataSnapshot["imageProfile"],
       email: dataSnapshot["email"],
-      password: dataSnapshot["password"],
-      age: dataSnapshot["age"],
+      age: int.tryParse(dataSnapshot["age"].toString()),
       gender: dataSnapshot["gender"],
       phoneNo: dataSnapshot["phoneNo"],
       city: dataSnapshot["city"],
@@ -137,7 +130,6 @@ class Person {
         "name": name,
         "imageProfile": imageProfile,
         "email": email,
-        "password": password,
         "age": age,
         "gender": gender,
         "phoneNo": phoneNo,

@@ -2,8 +2,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:xbsdating/authenticationScreen/login_screen.dart';
-import 'package:xbsdating/controllers/authentication_controller.dart';
+import 'package:ratispar/authenticationScreen/login_screen.dart';
+import 'package:ratispar/homeScreen/home_screen.dart';
+import 'package:ratispar/repositories/auth_repository.dart';
+import 'package:ratispar/repositories/notification_repository.dart';
+import 'package:ratispar/repositories/profile_repository.dart';
+import 'package:ratispar/view_models/auth_view_model.dart';
 
 Future main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -15,11 +19,10 @@ Future main() async {
         storageBucket: "dating-app-eb8d5.appspot.com",
         messagingSenderId: "499981639119",
         appId: "1:499981639119:web:109497be6852a5666146ba"),
-  ).then(
-    (value) => Get.put(
-      AuthenticationController(),
-    ),
   );
+  final profiles = Get.put(ProfileRepository(), permanent: true);
+  Get.put(NotificationRepository(profiles), permanent: true);
+  Get.put(AuthViewModel(AuthRepository()), permanent: true);
 
   await Permission.notification.isDenied.then((value) {
     if (value) {
@@ -35,10 +38,15 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GetMaterialApp(
-      title: 'Datting app',
+      title: 'ratispar',
       theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: Colors.black),
       debugShowCheckedModeBanner: false,
-      home: const LoginScreen(),
+      home: Obx(() {
+        final userId = Get.find<AuthViewModel>().userId.value;
+        return userId == null
+            ? const LoginScreen()
+            : HomeScreen(key: ValueKey(userId), userId: userId);
+      }),
     );
   }
 }
