@@ -28,3 +28,17 @@ doc/api/
 .idea/
 *.iml
 .DS_Store
+
+
+# RATISPAR API
+ratisparapi/obj/
+ratisparapi/bin/
+ratisparapi/build/
+# RATISPAR API (layered solution)
+ratisparapi/**/bin/
+ratisparapi/**/obj/
+ratisparapi/Storage/
+ratisparapi/Logs/
+ratisparapi/build-*.log
+ratisparapi/build-errors.txt
+ratisparapi/test-output.log
