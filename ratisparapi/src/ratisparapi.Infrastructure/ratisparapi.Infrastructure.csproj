@@ -17,6 +17,8 @@
     <!-- Persistent background jobs stored in the application database (schema HangFire). -->
     <PackageReference Include="Hangfire.AspNetCore" Version="1.8.14" />
     <PackageReference Include="Hangfire.SqlServer" Version="1.8.14" />
+    <!-- Hangfire.Core depends on Newtonsoft.Json >= 11.0.1 (GHSA-5crp-9r3c-p9vr); pin the patched version. -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <!-- Image decode/resize/re-encode (MIT). Re-encoding strips EXIF; orientation is applied first. -->
     <PackageReference Include="SkiaSharp" Version="3.116.1" />
     <!-- Optional cloud storage providers (only used when FileStorage:Provider selects them). -->
@@ -28,5 +30,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Persistence\Sql\*.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ratisparapi.Tests" />
   </ItemGroup>
 </Project>

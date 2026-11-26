@@ -13,3 +13,6 @@ test-output.log
 
 # Local development settings can contain database credentials.
 /appsettings.Development.json
+build-warnings.txt
+publish/
+appsettings.Production.json

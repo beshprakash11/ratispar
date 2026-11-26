@@ -6,12 +6,12 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- Layer projects live under src/ and tests/; keep them out of this project's default globbing. -->
+  <!-- Layer projects (src/, tests/) and generated folders (publish/, deploy/, postman/) stay out of this project's default globbing. -->
   <ItemGroup>
-    <Compile Remove="src/**;tests/**;_to_delete/**" />
-    <Content Remove="src/**;tests/**;_to_delete/**" />
-    <None Remove="src/**;tests/**;_to_delete/**" />
-    <EmbeddedResource Remove="src/**;tests/**;_to_delete/**" />
+    <Compile Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
+    <Content Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
+    <None Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
+    <EmbeddedResource Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
   </ItemGroup>
 
   <ItemGroup>
