@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <RootNamespace>ratisparapi</RootNamespace>
+    <UserSecretsId>ratisparapi-7c1f3e2a-dev</UserSecretsId>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- Layer projects live under src/ and tests/; keep them out of this project's default globbing. -->
+  <ItemGroup>
+    <Compile Remove="src/**;tests/**;_to_delete/**" />
+    <Content Remove="src/**;tests/**;_to_delete/**" />
+    <None Remove="src/**;tests/**;_to_delete/**" />
+    <EmbeddedResource Remove="src/**;tests/**;_to_delete/**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="src\ratisparapi.Infrastructure\ratisparapi.Infrastructure.csproj" />
+    <ProjectReference Include="src\ratisparapi.Application\ratisparapi.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="8.1.1" />
+  </ItemGroup>
+
+</Project>
