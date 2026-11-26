@@ -30,10 +30,6 @@ doc/api/
 .DS_Store
 
 
-# RATISPAR API
-ratisparapi/obj/
-ratisparapi/bin/
-ratisparapi/build/
 # RATISPAR API (layered solution)
 ratisparapi/**/bin/
 ratisparapi/**/obj/
