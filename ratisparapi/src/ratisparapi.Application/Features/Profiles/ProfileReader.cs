@@ -33,7 +33,7 @@ public sealed class ProfileReader(IAppDbContext db, TimeProvider clock) : IProfi
         var ids = userIds.Distinct().ToList();
 
         var viewerPoint = await db.UserLocations.AsNoTracking().Where(l => l.UserId == viewerId)
-            .Select(l => new { Lat = l.Point.Y, Lon = l.Point.X }).FirstOrDefaultAsync(ct);
+            .Select(l => new { Lat = l.Latitude, Lon = l.Longitude }).FirstOrDefaultAsync(ct);
 
         var cores = await db.Users.AsNoTracking().Where(u => ids.Contains(u.Id))
             .Select(u => new ProfileCore(u.Id, u.DisplayName, u.DateOfBirth, u.Gender, u.Bio, u.Occupation, u.Education, u.HeightCm,
@@ -44,8 +44,8 @@ public sealed class ProfileReader(IAppDbContext db, TimeProvider clock) : IProfi
                 u.Settings == null || u.Settings.ShowLastActive,
                 u.Location != null ? u.Location.City : null,
                 u.Location != null ? u.Location.Country : null,
-                u.Location != null ? (double?)u.Location.PublicPoint.Y : null,
-                u.Location != null ? (double?)u.Location.PublicPoint.X : null))
+                u.Location != null ? (double?)u.Location.PublicLatitude : null,
+                u.Location != null ? (double?)u.Location.PublicLongitude : null))
             .ToListAsync(ct);
 
         var (interests, languages, prompts, media) = await LoadCollectionsAsync(ids, ct);

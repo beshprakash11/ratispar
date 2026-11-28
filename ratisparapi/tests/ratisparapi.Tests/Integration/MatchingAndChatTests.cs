@@ -14,7 +14,7 @@ public sealed class MatchingAndChatTests(ApiFactory api)
         return (await r.Content.ReadFromJsonAsync<JsonElement>(ApiFactory.Json)).GetProperty("data");
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Simultaneous_reciprocal_likes_create_exactly_one_match_and_conversation()
     {
         var a = await api.CreateUserAsync("ann", "Woman");
@@ -32,7 +32,7 @@ public sealed class MatchingAndChatTests(ApiFactory api)
         Assert.Equal(1, conversations);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Self_like_is_rejected()
     {
         var a = await api.CreateUserAsync("self");
@@ -40,7 +40,7 @@ public sealed class MatchingAndChatTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.UnprocessableEntity, r.StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Messages_are_idempotent_receipts_update_and_outsiders_cannot_read()
     {
         var a = await api.CreateUserAsync("cara", "Woman");
@@ -75,7 +75,7 @@ public sealed class MatchingAndChatTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Forbidden, (await b.Client.PatchAsJsonAsync($"/api/v1/messages/{messageId}", new { content = "hacked" }, ApiFactory.Json)).StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Blocking_closes_the_conversation_and_hides_users_from_each_other()
     {
         var a = await api.CreateUserAsync("fay", "Woman", 48.137, 11.575);
@@ -96,7 +96,7 @@ public sealed class MatchingAndChatTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.NotFound, (await a.Client.GetAsync($"/api/v1/conversations/{conversationId}")).StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Discovery_excludes_blocked_and_banned_users_and_never_returns_coordinates()
     {
         var me = await api.CreateUserAsync("hal", "Man", 50.11, 8.68);

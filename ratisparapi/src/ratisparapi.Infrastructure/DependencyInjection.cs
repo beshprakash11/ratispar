@@ -38,15 +38,32 @@ public static class DependencyInjection
             throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured. Set it via the ConnectionStrings__DefaultConnection environment variable.");
         var dbOptions = configuration.GetSection(DatabaseOptions.Section).Get<DatabaseOptions>() ?? new DatabaseOptions();
 
+        if (dbOptions.IsSqlite && env.IsProduction())
+            throw new InvalidOperationException("Database:Provider=Sqlite is for development and tests only. Use SqlServer in production.");
+        var hangfireEnabled = configuration.GetValue("BackgroundJobs:Hangfire:Enabled", true);
+        if (dbOptions.IsSqlite && hangfireEnabled)
+            throw new InvalidOperationException("Database:Provider=Sqlite cannot be combined with Hangfire (it needs SQL Server). Set BackgroundJobs:Hangfire:Enabled=false.");
+        if (!dbOptions.IsSqlite && !string.Equals(dbOptions.Provider, DatabaseProviders.SqlServer, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"Unknown Database:Provider '{dbOptions.Provider}'. Use '{DatabaseProviders.SqlServer}' or '{DatabaseProviders.Sqlite}'.");
+
         services.AddDbContext<AppDbContext>(o =>
         {
-            o.UseSqlServer(connectionString, sql =>
+            if (dbOptions.IsSqlite)
             {
-                sql.UseNetTopologySuite();
-                sql.CommandTimeout(dbOptions.CommandTimeoutSeconds);
-                sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
-                if (dbOptions.EnableRetryOnFailure) sql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
-            });
+                // Development and automated tests only. Schema comes from EnsureCreated (migrations are SQL Server only).
+                o.UseSqlite(connectionString, sql => sql.CommandTimeout(dbOptions.CommandTimeoutSeconds));
+                o.AddInterceptors(new SqliteFunctions());
+            }
+            else
+            {
+                o.UseSqlServer(connectionString, sql =>
+                {
+                    sql.UseNetTopologySuite();
+                    sql.CommandTimeout(dbOptions.CommandTimeoutSeconds);
+                    sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
+                    if (dbOptions.EnableRetryOnFailure) sql.EnableRetryOnFailure(5, TimeSpan.FromSeconds(10), null);
+                });
+            }
             if (env.IsDevelopment()) o.EnableDetailedErrors();
         });
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());

@@ -1,52 +1,74 @@
-import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:ratispar/authenticationScreen/login_screen.dart';
-import 'package:ratispar/homeScreen/home_screen.dart';
-import 'package:ratispar/repositories/auth_repository.dart';
-import 'package:ratispar/repositories/notification_repository.dart';
-import 'package:ratispar/repositories/profile_repository.dart';
-import 'package:ratispar/view_models/auth_view_model.dart';
 
-Future main() async {
+import 'core/api_client.dart';
+import 'core/api_repository.dart';
+import 'features/auth_screen.dart';
+import 'features/home_screen.dart';
+import 'features/ui.dart';
+import 'features/recovery_screen.dart';
+
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: const FirebaseOptions(
-        apiKey: "AIzaSyABOs5zw1kF12_LXAQjIsd0nPYDwT0T89M",
-        authDomain: "dating-app-eb8d5.firebaseapp.com",
-        projectId: "dating-app-eb8d5",
-        storageBucket: "dating-app-eb8d5.appspot.com",
-        messagingSenderId: "499981639119",
-        appId: "1:499981639119:web:109497be6852a5666146ba"),
-  );
-  final profiles = Get.put(ProfileRepository(), permanent: true);
-  Get.put(NotificationRepository(profiles), permanent: true);
-  Get.put(AuthViewModel(AuthRepository()), permanent: true);
-
-  await Permission.notification.isDenied.then((value) {
-    if (value) {
-      Permission.notification.request();
-    }
-  });
-  runApp(const MyApp());
+  final base = const String.fromEnvironment('API_BASE_URL').trim();
+  final normalized = base.replaceFirst(RegExp(r'/+$'), '');
+  final client = Get.put(ApiClient(normalized), permanent: true);
+  final repository = Get.put(ApiRepository(client), permanent: true);
+  final session = Get.put(SessionViewModel(repository), permanent: true);
+  session.restore();
+  runApp(MyApp(session));
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp(this.session, {super.key});
+  final SessionViewModel session;
 
   @override
-  Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: 'ratispar',
-      theme: ThemeData.dark().copyWith(scaffoldBackgroundColor: Colors.black),
-      debugShowCheckedModeBanner: false,
-      home: Obx(() {
-        final userId = Get.find<AuthViewModel>().userId.value;
-        return userId == null
-            ? const LoginScreen()
-            : HomeScreen(key: ValueKey(userId), userId: userId);
-      }),
-    );
-  }
+  Widget build(BuildContext context) => GetMaterialApp(
+    title: 'ratispar',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: coral,
+        brightness: Brightness.dark,
+      ),
+      scaffoldBackgroundColor: ink,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(minimumSize: const Size(64, 48)),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+      ),
+    ),
+    home: Obx(() {
+      final current = session.repository.client.session.value;
+      if (session.loading.value) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      return Navigator(
+        key: ValueKey(current?.userId),
+        onGenerateRoute: (_) => MaterialPageRoute(
+          builder: (_) {
+            if (current != null) return HomeScreen(session.repository);
+            final signIn = AuthScreen(session);
+            final base = Uri.base;
+            final link = base.fragment.startsWith('/')
+                ? Uri.parse(base.fragment)
+                : base;
+            if (link.path == '/verify-email' ||
+                link.path == '/reset-password') {
+              return RecoveryScreen(session.repository, link, signIn);
+            }
+            return signIn;
+          },
+        ),
+      );
+    }),
+  );
 }

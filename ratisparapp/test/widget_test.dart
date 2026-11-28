@@ -1,159 +1,166 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:ratispar/core/api_client.dart';
+import 'package:ratispar/core/api_repository.dart';
+import 'package:ratispar/features/auth_screen.dart';
+import 'package:ratispar/features/paged_view_model.dart';
 import 'package:ratispar/main.dart';
-import 'package:ratispar/models/person.dart';
-import 'package:ratispar/repositories/notification_repository.dart';
-import 'package:ratispar/repositories/auth_repository.dart';
-import 'package:ratispar/repositories/profile_repository.dart';
-import 'package:ratispar/tabScreens/swipping_screen.dart';
-import 'package:ratispar/view_models/activity_view_model.dart';
-import 'package:ratispar/view_models/auth_view_model.dart';
 
-class _AuthRepository extends AuthRepository {
-  final changes = StreamController<String?>();
-  final registration = Completer<void>();
-  String? _userId;
+Json auth(String access, String refresh) => {
+  'accessToken': access,
+  'refreshToken': refresh,
+  'user': {'id': 'user-id'},
+};
+
+class _PagedRepository extends ApiRepository {
+  _PagedRepository() : super(ApiClient(''));
+  final requests = <Completer<ApiPage>>[];
 
   @override
-  String? get currentUserId => _userId;
-
-  @override
-  Stream<String?> get userIds => changes.stream;
-
-  void setSession(String? userId) {
-    _userId = userId;
-    changes.add(userId);
+  Future<ApiPage> page(String path, {String? cursor, Json? filters}) {
+    final request = Completer<ApiPage>();
+    requests.add(request);
+    return request.future;
   }
-
-  @override
-  Future<void> register({
-    required XFile imageProfile,
-    required String email,
-    required String password,
-    required Map<String, dynamic> profile,
-  }) async {
-    setSession('new-user');
-    await registration.future;
-  }
-}
-
-class _ProfileRepository extends ProfileRepository {
-  final sentProfiles = Completer<List<Map<String, dynamic>>>();
-  final receivedProfiles = Completer<List<Map<String, dynamic>>>();
-
-  @override
-  Stream<List<Person>> watchMatches(
-    String userId, {
-    String? gender,
-    String? country,
-    int? minimumAge,
-  }) =>
-      const Stream.empty();
-
-  @override
-  Future<List<Map<String, dynamic>>> interactions(
-    String userId,
-    ProfileInteraction interaction, {
-    required bool sent,
-  }) =>
-      sent ? sentProfiles.future : receivedProfiles.future;
-}
-
-class _NotificationRepository extends NotificationRepository {
-  _NotificationRepository(super.profiles);
-
-  @override
-  Future<ProfileNotification?> initialMessage() async => null;
-
-  @override
-  Stream<ProfileNotification> get foregroundMessages => const Stream.empty();
-
-  @override
-  Stream<ProfileNotification> get openedMessages => const Stream.empty();
-
-  @override
-  Future<void> registerDevice(String userId) async {}
 }
 
 void main() {
-  testWidgets('The app switches between login and home as the session changes',
-      (tester) async {
-    final repository = _AuthRepository();
-    final profiles = Get.put<ProfileRepository>(_ProfileRepository());
-    Get.put<NotificationRepository>(_NotificationRepository(profiles));
-    final viewModel = Get.put(AuthViewModel(repository));
-    addTearDown(() async {
-      await viewModel.dispose();
-      await repository.changes.close();
-      Get.reset();
-    });
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
 
-    await tester.pumpWidget(const MyApp());
+  testWidgets(
+    'Shows sign-in and registration without Firebase authentication',
+    (tester) async {
+      final model = SessionViewModel(ApiRepository(ApiClient('')));
+      await model.restore();
+      await tester.pumpWidget(MyApp(model));
+      expect(find.text('Welcome back'), findsOneWidget);
+      expect(
+        find.text('This build needs an API_BASE_URL before you can sign in.'),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('Create an account'));
+      await tester.tap(find.text('Create an account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create your account'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    expect(find.text('ratispar'), findsOneWidget);
-    expect(find.text('Welcome'), findsOneWidget);
-
-    repository.setSession('signed-in-user');
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome'), findsNothing);
-    expect(find.byType(SwippingScreen), findsOneWidget);
-
-    repository.setSession(null);
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome'), findsOneWidget);
-    expect(find.byType(SwippingScreen), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
-
-  test('Registration waits for the profile write before exposing the session',
-      () async {
-    final repository = _AuthRepository();
-    final viewModel = AuthViewModel(repository);
-    addTearDown(() async {
-      await viewModel.dispose();
-      await repository.changes.close();
-    });
-
-    final attempt = viewModel.register(
-      imageProfile: XFile('profile.jpg'),
-      email: 'new@example.com',
-      password: 'password-for-test',
-      profile: {'age': '24', 'gender': 'Female'},
+  test('Concurrent unauthorized requests rotate the token once', () async {
+    final dio = Dio();
+    final refreshStarted = Completer<void>();
+    final allowRefresh = Completer<void>();
+    var refreshes = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) async {
+          if (request.path.endsWith('/auth/refresh-token')) {
+            refreshes++;
+            refreshStarted.complete();
+            await allowRefresh.future;
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                data: {
+                  'success': true,
+                  'data': auth('new-access', 'new-refresh'),
+                },
+              ),
+            );
+            return;
+          }
+          if (request.headers['Authorization'] == 'Bearer new-access') {
+            handler.resolve(
+              Response(
+                requestOptions: request,
+                data: {'success': true, 'data': request.path},
+              ),
+            );
+            return;
+          }
+          handler.reject(
+            DioException(
+              requestOptions: request,
+              response: Response(requestOptions: request, statusCode: 401),
+            ),
+          );
+        },
+      ),
     );
-    await Future<void>.delayed(Duration.zero);
 
-    expect(viewModel.userId.value, isNull);
-    expect(viewModel.busy.value, isTrue);
-
-    repository.registration.complete();
-    await attempt;
-
-    expect(viewModel.userId.value, 'new-user');
-    expect(viewModel.busy.value, isFalse);
+    final client = ApiClient('https://api.example.test/api/v1', transport: dio);
+    await client.establish(auth('old-access', 'old-refresh'));
+    final requests = Future.wait([
+      client.request('GET', '/users/me'),
+      client.request('GET', '/conversations'),
+    ]);
+    await refreshStarted.future;
+    allowRefresh.complete();
+    expect(await requests, hasLength(2));
+    expect(refreshes, 1);
+    expect(client.session.value?.refreshToken, 'new-refresh');
   });
 
-  test('A stale activity request cannot overwrite the selected tab', () async {
-    final repository = _ProfileRepository();
-    final viewModel =
-        ActivityViewModel(repository, 'me', ProfileInteraction.like);
-    addTearDown(viewModel.dispose);
+  test('Reads ASP.NET Problem Details and validation errors', () async {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          handler.reject(
+            DioException(
+              requestOptions: request,
+              response: Response(
+                requestOptions: request,
+                statusCode: 400,
+                data: jsonEncode({
+                  'errors': {
+                    'email': ['Enter a valid email.'],
+                  },
+                }),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    final client = ApiClient('https://api.example.test/api/v1', transport: dio);
+    await expectLater(
+      client.request('POST', '/auth/register', authenticated: false),
+      throwsA(
+        isA<ApiFailure>().having(
+          (failure) => failure.message,
+          'message',
+          'Enter a valid email.',
+        ),
+      ),
+    );
+  });
 
-    final sent = viewModel.select(sent: true);
-    final received = viewModel.select(sent: false);
-    repository.receivedProfiles.complete([
-      {'uid': 'received'}
-    ]);
-    await received;
-    repository.sentProfiles.complete([
-      {'uid': 'sent'}
-    ]);
-    await sent;
-
-    expect(viewModel.isSent.value, isFalse);
-    expect(viewModel.profiles.single['uid'], 'received');
-    expect(viewModel.loading.value, isFalse);
+  test('A stale feed cannot overwrite results for newer filters', () async {
+    final repository = _PagedRepository();
+    final model = PagedViewModel(repository, '/discovery');
+    final older = model.refresh(filters: {'minAge': 18});
+    final newer = model.refresh(filters: {'minAge': 25});
+    repository.requests[1].complete(
+      ApiPage({
+        'items': [
+          {'id': 'new'},
+        ],
+      }),
+    );
+    await newer;
+    repository.requests[0].complete(
+      ApiPage({
+        'items': [
+          {'id': 'old'},
+        ],
+      }),
+    );
+    await older;
+    expect(model.items.single['id'], 'new');
   });
 }

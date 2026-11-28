@@ -2,7 +2,7 @@
 # Ratispar API build helper (macOS/Linux). Windows equivalents are in docs/DEPLOYMENT-IIS.md.
 #
 #   ./build.sh                 restore + build, compact error list in build-errors.txt
-#   ./build.sh test            build + run tests (SQL Server integration tests need RATISPAR_TEST_SQL)
+#   ./build.sh test            build + run unit and integration tests (integration tests use a temporary SQLite file)
 #   ./build.sh migration NAME  create an EF Core migration (e.g. ./build.sh migration InitialCreate)
 #   ./build.sh sql             write an idempotent migration script to deploy/sql/migrations.sql
 #   ./build.sh publish         framework-dependent Release build for IIS in ./publish
@@ -37,7 +37,6 @@ case "${1:-build}" in
   build) build ;;
   test)
     build
-    [ -z "${RATISPAR_TEST_SQL:-}" ] && echo "Note: RATISPAR_TEST_SQL is not set, so SQL Server integration tests will be reported as skipped."
     dotnet test ratisparapi.sln --no-build -nologo --logger "console;verbosity=normal" > test-output.log 2>&1
     status=$?
     grep -E "^\s*(Passed|Failed|Skipped)!|Total tests|Passed:|Failed:|Skipped:|\[FAIL\]|Failed ratisparapi" test-output.log | head -60

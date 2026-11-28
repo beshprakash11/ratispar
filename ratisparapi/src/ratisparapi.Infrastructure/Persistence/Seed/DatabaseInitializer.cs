@@ -20,6 +20,22 @@ public static class DatabaseInitializer
         var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("DatabaseInitializer");
         var dbOptions = sp.GetRequiredService<IOptions<DatabaseOptions>>().Value;
 
+        if (db.IsSqlite)
+        {
+            // Development/test provider: migrations are SQL Server only, so the schema is created from the model.
+            // Delete the .db file after model changes (EnsureCreated does not alter an existing schema).
+            if (await db.Database.EnsureCreatedAsync(ct))
+                logger.LogWarning("Created SQLite database schema from the model (development/test only)");
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;", ct); // readers do not block the writer
+            if (dbOptions.SeedReferenceData)
+            {
+                await SeedRolesAsync(sp.GetRequiredService<RoleManager<Roles>>());
+                await ReferenceDataSeeder.SeedAsync(db, ct);
+            }
+            await BootstrapSuperAdminAsync(sp, logger);
+            return;
+        }
+
         if (applyMigrations)
         {
             var pending = (await db.Database.GetPendingMigrationsAsync(ct)).ToList();

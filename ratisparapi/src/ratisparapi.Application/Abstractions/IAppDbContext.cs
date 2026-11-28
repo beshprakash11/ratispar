@@ -83,6 +83,12 @@ public interface IAppDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// True on the SQLite development/test provider. Queries that need SQL Server features (geography distance,
+    /// DATEDIFF) use <see cref="Common.AppDbFunctions"/> instead when this is set.
+    /// </summary>
+    bool IsSqlite { get; }
+
+    /// <summary>
     /// Runs <paramref name="operation"/> in a database transaction inside the provider's execution strategy
     /// (so transient-fault retries replay the whole unit). The change tracker is cleared before each attempt.
     /// </summary>
@@ -90,7 +96,8 @@ public interface IAppDbContext
         IsolationLevel isolationLevel = IsolationLevel.ReadCommitted, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Takes an exclusive, transaction-scoped application lock (SQL Server sp_getapplock). Must be called inside
+    /// Takes an exclusive, transaction-scoped application lock (SQL Server sp_getapplock; on SQLite the transaction
+    /// already holds the database write lock, so nothing more is needed). Must be called inside
     /// <see cref="ExecuteInTransactionAsync{T}"/>. Used to serialise operations on the same user pair (e.g. reciprocal likes).
     /// </summary>
     Task AcquireTransactionLockAsync(string resource, CancellationToken cancellationToken = default);

@@ -8,7 +8,7 @@ namespace ratisparapi.Tests.Integration;
 [Collection(ApiCollection.Name)]
 public sealed class AuthTests(ApiFactory api)
 {
-    [SqlServerFact]
+    [Fact]
     public async Task Duplicate_registration_is_rejected()
     {
         var user = await api.CreateUserAsync("dup");
@@ -20,7 +20,7 @@ public sealed class AuthTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Underage_registration_is_rejected()
     {
         var dob = DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-17).ToString("yyyy-MM-dd");
@@ -32,7 +32,7 @@ public sealed class AuthTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Invalid_login_returns_401_without_revealing_the_account()
     {
         var user = await api.CreateUserAsync("login");
@@ -45,7 +45,7 @@ public sealed class AuthTests(ApiFactory api)
         Assert.Equal(a.GetProperty("code").GetString(), b.GetProperty("code").GetString());
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Refresh_token_rotates_and_reuse_revokes_the_session()
     {
         var user = await api.CreateUserAsync("refresh");
@@ -67,7 +67,7 @@ public sealed class AuthTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Unauthorized, afterRevoke.StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Protected_endpoints_require_a_valid_token_and_staff_endpoints_require_a_role()
     {
         var anonymous = await api.CreateClient().GetAsync("/api/v1/users/me");
@@ -83,7 +83,7 @@ public sealed class AuthTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Forbidden, (await user.Client.GetAsync("/api/v1/admin/dashboard")).StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Logout_revokes_the_access_token_session()
     {
         var user = await api.CreateUserAsync("logout");

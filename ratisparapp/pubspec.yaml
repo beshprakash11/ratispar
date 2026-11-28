@@ -19,7 +19,8 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 version: 1.0.0+4
 
 environment:
-  sdk: '>=3.3.3 <4.0.0'
+  sdk: '>=3.12.0 <4.0.0'
+  flutter: '>=3.44.0'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -38,16 +39,20 @@ dependencies:
   get: 
   image_picker: 
   firebase_core: 
-  firebase_auth:
-  cloud_firestore:
-  firebase_storage:
   firebase_messaging:
-  firebase_core_dart: 
-  flutter_image_slider:
-  http:
-  permission_handler: 
   url_launcher:
   flutter_launcher_icons: ^0.13.1
+  dio: ^5.11.1
+  flutter_secure_storage: ^11.2.0
+  signalr_netcore: ^1.4.4
+  file_picker: ^13.4.1
+  video_player: ^2.14.1
+  just_audio: ^0.10.6
+  record: ^7.2.0
+  uuid: ^4.6.0
+  mime: ^2.1.0
+  path_provider: ^2.1.6
+  in_app_purchase: ^3.3.1
 
 dev_dependencies:
   flutter_test:

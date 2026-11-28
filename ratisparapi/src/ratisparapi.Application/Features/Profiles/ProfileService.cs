@@ -185,8 +185,9 @@ public sealed class ProfileService(
         if (location is not null && (now - location.UpdatedAt).TotalSeconds < o.LocationUpdateMinIntervalSeconds)
             throw new LimitReachedException("Location was updated moments ago. Try again shortly.");
 
+        var publicCoordinate = CoarsePublicCoordinate(dto.Latitude, dto.Longitude, o.PublicLocationGridDegrees);
         var precise = Geography.CreatePoint(new Coordinate(dto.Longitude, dto.Latitude));
-        var publicPoint = Geography.CreatePoint(CoarsePublicCoordinate(dto.Latitude, dto.Longitude, o.PublicLocationGridDegrees));
+        var publicPoint = Geography.CreatePoint(publicCoordinate);
         if (location is null)
         {
             location = new UserLocations { UserId = userId };
@@ -194,6 +195,10 @@ public sealed class ProfileService(
         }
         location.Point = precise;
         location.PublicPoint = publicPoint;
+        location.Latitude = dto.Latitude;
+        location.Longitude = dto.Longitude;
+        location.PublicLatitude = publicCoordinate.Y;
+        location.PublicLongitude = publicCoordinate.X;
         location.City = Clean(dto.City, 100);
         location.Country = Clean(dto.Country, 100);
         location.CountryCode = dto.CountryCode?.ToUpperInvariant();

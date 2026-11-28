@@ -10,7 +10,7 @@ namespace ratisparapi.Tests.Integration;
 [Collection(ApiCollection.Name)]
 public sealed class MediaAndBillingTests(ApiFactory api)
 {
-    [SqlServerFact]
+    [Fact]
     public async Task Upload_with_a_fake_image_signature_is_rejected()
     {
         var user = await api.CreateUserAsync("upl");
@@ -25,7 +25,7 @@ public sealed class MediaAndBillingTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, complete.StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Upload_larger_than_declared_or_allowed_is_rejected()
     {
         var user = await api.CreateUserAsync("big");
@@ -44,7 +44,7 @@ public sealed class MediaAndBillingTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, overflow.StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Other_users_cannot_access_someone_elses_unshared_media()
     {
         var owner = await api.CreateUserAsync("own");
@@ -65,7 +65,7 @@ public sealed class MediaAndBillingTests(ApiFactory api)
         Assert.Equal(HttpStatusCode.Unauthorized, (await api.CreateClient().GetAsync($"/api/v1/media/{mediaId}/stream?token=forged.token")).StatusCode);
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Stripe_webhooks_require_a_valid_signature_and_are_processed_once()
     {
         var client = api.CreateClient();
@@ -91,7 +91,7 @@ public sealed class MediaAndBillingTests(ApiFactory api)
         Assert.Equal(1, await api.WithDbAsync(db => db.PaymentWebhookEvents.CountAsync(e => e.PayloadJson == payload)));
     }
 
-    [SqlServerFact]
+    [Fact]
     public async Task Free_plan_daily_like_limit_is_enforced()
     {
         var me = await api.CreateUserAsync("lim", "Man");

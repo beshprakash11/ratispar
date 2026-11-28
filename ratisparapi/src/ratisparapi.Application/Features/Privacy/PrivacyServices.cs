@@ -112,7 +112,7 @@ public sealed class DataExportService(
                         Genders = p.PreferredGenders.Select(g => g.Gender).ToList() }).FirstOrDefaultAsync(ct) ?? new object());
                 await Add("settings.json", await db.UserSettings.AsNoTracking().Where(s => s.UserId == userId).FirstOrDefaultAsync(ct) ?? new object());
                 await Add("location.json", await db.UserLocations.AsNoTracking().Where(l => l.UserId == userId)
-                    .Select(l => new { Latitude = l.Point.Y, Longitude = l.Point.X, l.City, l.Country, l.CountryCode, l.UpdatedAt }).FirstOrDefaultAsync(ct) ?? new object());
+                    .Select(l => new { l.Latitude, l.Longitude, l.City, l.Country, l.CountryCode, l.UpdatedAt }).FirstOrDefaultAsync(ct) ?? new object());
                 await Add("interests.json", await db.UsersInterests.AsNoTracking().Where(i => i.UserId == userId).Select(i => i.Interest.Name).ToListAsync(ct));
                 await Add("languages.json", await db.UserLanguages.AsNoTracking().Where(i => i.UserId == userId).Select(i => i.Language.Name).ToListAsync(ct));
                 await Add("prompts.json", await db.UserPromptAnswers.AsNoTracking().Where(p => p.UserId == userId)

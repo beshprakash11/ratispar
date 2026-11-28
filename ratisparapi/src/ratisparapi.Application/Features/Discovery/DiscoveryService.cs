@@ -4,6 +4,7 @@ using System.Text.Json;
 using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using NetTopologySuite;
 using NetTopologySuite.Geometries;
 using ratisparapi.Application.Abstractions;
 using ratisparapi.Application.Common;
@@ -80,6 +81,21 @@ public sealed class DiscoveryService(
 {
     private sealed record Candidate(Guid Id, double Distance, int Shared, DateTime LastActiveAt, bool Boosted, double Score);
 
+    private static readonly GeometryFactory Geography = NtsGeometryServices.Instance.CreateGeometryFactory(srid: 4326);
+
+    /// <summary>Per-candidate inputs to the score; built by a provider-specific projection, then scored and paged in SQL.</summary>
+    private sealed class ScoreInputs
+    {
+        public Guid Id { get; init; }
+        public double Distance { get; init; }
+        public int Shared { get; init; }
+        public double GoalMatch { get; init; }
+        public double Hours { get; init; }
+        public double Completion { get; init; }
+        public DateTime LastActiveAt { get; init; }
+        public bool Boosted { get; init; }
+    }
+
     public async Task<DiscoveryResponseDto> DiscoverAsync(Guid userId, DiscoveryMode mode, DiscoveryRequestDto request, CancellationToken ct)
     {
         var me = await guard.RequireActiveAsync(userId, ct);
@@ -92,7 +108,8 @@ public sealed class DiscoveryService(
 
         var mine = await db.Users.AsNoTracking().Where(u => u.Id == userId).Select(u => new
         {
-            Point = u.Location != null ? u.Location.Point : null,
+            Lat = u.Location != null ? (double?)u.Location.Latitude : null,
+            Lon = u.Location != null ? (double?)u.Location.Longitude : null,
             Prefs = u.Preferences == null ? null : new
             {
                 u.Preferences.MinAge, u.Preferences.MaxAge, u.Preferences.MaxDistanceKm, u.Preferences.GlobalDiscovery,
@@ -102,7 +119,8 @@ public sealed class DiscoveryService(
             InterestIds = u.Interests.Select(i => i.InterestId).ToList()
         }).FirstAsync(ct);
 
-        Point myPoint = mine.Point ?? throw new BusinessRuleException("Share your location to discover people nearby.", ErrorCodes.LocationRequired);
+        if (mine.Lat is not { } myLat || mine.Lon is not { } myLon)
+            throw new BusinessRuleException("Share your location to discover people nearby.", ErrorCodes.LocationRequired);
         var ent = await entitlements.GetAsync(userId, ct);
         var advanced = ent.Has(FeatureKeys.AdvancedFilters);
 
@@ -164,7 +182,6 @@ public sealed class DiscoveryService(
             && (u.Preferences == null || !u.Preferences.PreferredGenders.Any() || u.Preferences.PreferredGenders.Any(g => g.Gender == myGender)));
 
         if (genders.Count > 0) q = q.Where(u => genders.Contains(u.Gender));
-        if (!global) q = q.Where(u => u.Location!.PublicPoint.Distance(myPoint) <= maxMeters);
         if (verifiedOnly) q = q.Where(u => u.IsPhotoVerified || u.IsIdentityVerified);
         if (goalFilter is not null) q = q.Where(u => u.RelationshipGoal == goalFilter);
         if (interestFilter.Count > 0) q = q.Where(u => u.Interests.Any(i => interestFilter.Contains(i.InterestId)));
@@ -174,18 +191,42 @@ public sealed class DiscoveryService(
             q = q.Where(u => u.LastActiveAt >= activeSince);
         }
 
-        // ---- scoring (computed in SQL so ordering and pagination happen in the database)
-        var scored = q.Select(u => new
+        // ---- scoring inputs (computed in SQL so ordering and pagination happen in the database).
+        // SQL Server: geography distance on the coarse public point (spatial index) and DATEDIFF.
+        // SQLite (development/tests): haversine and hour difference via user-defined functions on the plain columns.
+        IQueryable<ScoreInputs> inputs;
+        if (!db.IsSqlite)
+        {
+            var myPoint = Geography.CreatePoint(new Coordinate(myLon, myLat));
+            inputs = q.Select(u => new ScoreInputs
             {
-                u.Id,
+                Id = u.Id,
                 Distance = u.Location!.PublicPoint.Distance(myPoint),
                 Shared = u.Interests.Count(i => myInterestIds.Contains(i.InterestId)),
                 GoalMatch = myGoal != RelationshipGoal.Unspecified && u.RelationshipGoal == myGoal ? 1.0 : 0.0,
                 Hours = (double)EF.Functions.DateDiffHour(u.LastActiveAt, now),
                 Completion = u.ProfileCompletionPercent / 100.0,
-                u.LastActiveAt,
+                LastActiveAt = u.LastActiveAt,
                 Boosted = db.UserBoosts.Any(b => b.UserId == u.Id && b.StartsAt <= now && b.EndsAt > now)
-            })
+            });
+        }
+        else
+        {
+            inputs = q.Select(u => new ScoreInputs
+            {
+                Id = u.Id,
+                Distance = AppDbFunctions.GeoDistanceMeters(u.Location!.PublicLatitude, u.Location.PublicLongitude, myLat, myLon),
+                Shared = u.Interests.Count(i => myInterestIds.Contains(i.InterestId)),
+                GoalMatch = myGoal != RelationshipGoal.Unspecified && u.RelationshipGoal == myGoal ? 1.0 : 0.0,
+                Hours = AppDbFunctions.HoursBetween(u.LastActiveAt, now),
+                Completion = u.ProfileCompletionPercent / 100.0,
+                LastActiveAt = u.LastActiveAt,
+                Boosted = db.UserBoosts.Any(b => b.UserId == u.Id && b.StartsAt <= now && b.EndsAt > now)
+            });
+        }
+        if (!global) inputs = inputs.Where(x => x.Distance <= maxMeters);
+
+        var scored = inputs
             .Select(x => new
             {
                 x.Id, x.Distance, x.Shared, x.LastActiveAt, x.Boosted,

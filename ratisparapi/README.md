@@ -48,22 +48,39 @@ postman/                      Postman collection + local environment
 ## Prerequisites
 
 - .NET 10 SDK
-- SQL Server 2019+ (Developer/Express edition works locally)
+- For local development and tests: nothing else. The Development environment and the integration tests use **SQLite** (a local file).
+- For production: SQL Server 2019+
 - FFmpeg and FFprobe (needed for video and voice. On macOS: `brew install ffmpeg`, then set `FFmpeg__FfmpegPath=/opt/homebrew/bin/ffmpeg` and `FFmpeg__FfprobePath=/opt/homebrew/bin/ffprobe`)
 
-## Run locally
+## Run locally (SQLite)
+
+`appsettings.Development.json` sets `Database:Provider=Sqlite` with the file `ratispar-dev.db`. No database server is needed.
 
 ```bash
-# 1. Secrets (never commit these)
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost;Database=Ratispar;User Id=sa;Password=...;TrustServerCertificate=True"
+# 1. JWT signing key (never commit it)
 dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)"
 
-# 2. Build, create and apply the schema
+# 2. Build and run. The SQLite schema and seed data are created on first start.
 ./build.sh
+dotnet run
+```
+
+After you change the entity model, delete `ratispar-dev.db` (plus `-wal`/`-shm`). The SQLite schema is created with `EnsureCreated`, which doesn't alter an existing file.
+
+The SQLite mode is for development and testing only:
+- No EF migrations. They're generated for SQL Server.
+- No Hangfire. It needs SQL Server storage and must be disabled, so the scheduled retention, expiry and cleanup jobs don't run. Media housekeeping and the outbox still run in-process.
+- Distances are computed with a haversine function instead of SQL Server `geography`. The results are the same to within about 0.5%.
+- All writes are serialised: SQLite allows one writer at a time.
+
+### Run against SQL Server (as in production)
+
+```bash
+export Database__Provider=SqlServer
+export BackgroundJobs__Hangfire__Enabled=true
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=...;Database=Ratispar;User Id=...;Password=...;TrustServerCertificate=True"
 ./build.sh migration InitialCreate        # first time only (the migration is then committed)
 dotnet run -- --migrate                   # applies migrations, spatial indexes, seed data
-
-# 3. Run
 dotnet run
 ```
 
@@ -76,17 +93,10 @@ To create the first admin, set `Bootstrap__SuperAdminEmail` and `Bootstrap__Supe
 | Command | What it does |
 |---|---|
 | `./build.sh` | restore + build (errors → `build-errors.txt`) |
-| `./build.sh test` | runs unit tests. Integration tests also run when `RATISPAR_TEST_SQL` is set (they use a throwaway DB) |
+| `./build.sh test` | runs unit and integration tests. Integration tests host the API in memory against a throwaway SQLite file |
 | `./build.sh migration <Name>` | adds an EF Core migration |
 | `./build.sh sql` | idempotent migration script → `deploy/sql/migrations.sql` |
 | `./build.sh publish` | Release publish → `./publish` for IIS |
-
-Integration tests example:
-
-```bash
-export RATISPAR_TEST_SQL="Server=localhost;User Id=sa;Password=...;TrustServerCertificate=True"
-./build.sh test
-```
 
 ## Configuration
 

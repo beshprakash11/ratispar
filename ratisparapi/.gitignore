@@ -16,3 +16,6 @@ test-output.log
 build-warnings.txt
 publish/
 appsettings.Production.json
+*.db
+*.db-wal
+*.db-shm

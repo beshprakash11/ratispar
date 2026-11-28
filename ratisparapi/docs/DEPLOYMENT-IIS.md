@@ -82,7 +82,7 @@ Required in production:
 
 | Variable | Purpose |
 |---|---|
-| `ConnectionStrings__DefaultConnection` | SQL Server |
+| `ConnectionStrings__DefaultConnection` | SQL Server. Keep `Database__Provider` at its default `SqlServer`. The `Sqlite` provider is for local development and tests only. |
 | `Jwt__SigningKey` (≥ 32 bytes) | Token signing. The app refuses to start without it. |
 | `Jwt__Issuer`, `Jwt__Audience` | Token validation |
 | `Cors__AllowedOrigins__0` … | Web front-end origins (mobile apps don't need CORS) |

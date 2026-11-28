@@ -3,61 +3,42 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using ratisparapi.Core.Constants;
 using ratisparapi.Core.Models.Domain;
 using ratisparapi.Infrastructure.Persistence;
-using ratisparapi.Infrastructure.Persistence.Seed;
 
 namespace ratisparapi.Tests.Integration;
 
 /// <summary>
-/// Integration tests need a real SQL Server (same provider as production; no Docker/Testcontainers).
-/// Set RATISPAR_TEST_SQL to a connection string for a SQL Server where the test user may create databases, e.g.
-/// "Server=localhost,1433;User Id=sa;Password=...;TrustServerCertificate=True". A throwaway database is created and dropped per run.
-/// Never point this at production. Without the variable these tests are skipped.
+/// Hosts the real API in memory (WebApplicationFactory) against a throwaway SQLite database file in the temp folder,
+/// so integration tests need no database server. Production runs on SQL Server; SQL Server-only behaviour
+/// (geography distance, sp_getapplock, migrations, Hangfire) is not exercised here.
 /// </summary>
-public sealed class SqlServerFactAttribute : FactAttribute
-{
-    public SqlServerFactAttribute()
-    {
-        if (string.IsNullOrWhiteSpace(ApiFactory.BaseConnectionString))
-            Skip = "Set RATISPAR_TEST_SQL to run SQL Server integration tests.";
-    }
-}
-
 public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
-    public static readonly string? BaseConnectionString = Environment.GetEnvironmentVariable("RATISPAR_TEST_SQL");
-    private readonly string _database = $"ratispar_test_{Guid.NewGuid():N}";
+    private readonly string _databaseFile = Path.Combine(Path.GetTempPath(), $"ratispar-test-{Guid.NewGuid():N}.db");
     private readonly string _storage = Path.Combine(Path.GetTempPath(), "ratispar-test-storage-" + Guid.NewGuid().ToString("N"));
 
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
-    private string ConnectionString
-    {
-        get
-        {
-            var b = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(BaseConnectionString) { InitialCatalog = _database };
-            return b.ConnectionString;
-        }
-    }
+    private string ConnectionString => $"Data Source={_databaseFile};Default Timeout=30";
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.ConfigureAppConfiguration((_, cfg) => cfg.AddInMemoryCollection(new Dictionary<string, string?>
+        // UseSetting (host configuration) is visible to Program while services are registered; values read there,
+        // such as the database provider and connection string, would not see ConfigureAppConfiguration overrides.
+        var settings = new Dictionary<string, string>
         {
             ["ConnectionStrings:DefaultConnection"] = ConnectionString,
             ["Jwt:SigningKey"] = "integration-test-signing-key-0123456789-abcdefghijklmnop",
             ["Authentication:RequireConfirmedEmail"] = "false",
             ["Authentication:RequireStaffMfa"] = "false",
+            ["Database:Provider"] = "Sqlite",
             ["Database:ApplyMigrationsOnStartup"] = "false",
-            ["Database:EnableRetryOnFailure"] = "false",
             ["BackgroundJobs:Hangfire:Enabled"] = "false",
             ["RateLimiting:Enabled"] = "false",
             ["FileStorage:RootPath"] = _storage,
@@ -69,32 +50,25 @@ public sealed class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             ["PaymentProviders:Stripe:Enabled"] = "true",
             ["PaymentProviders:Stripe:SecretKey"] = "sk_test_unused",
             ["PaymentProviders:Stripe:WebhookSecret"] = StripeWebhookSecret
-        }));
+        };
+        foreach (var (key, value) in settings) builder.UseSetting(key, value);
     }
 
     public const string StripeWebhookSecret = "whsec_integration";
 
-    public async Task InitializeAsync()
+    /// <summary>Starts the host; Program's DatabaseInitializer creates the SQLite schema and seeds roles and reference data.</summary>
+    public Task InitializeAsync()
     {
-        if (string.IsNullOrWhiteSpace(BaseConnectionString)) return;
-        await using var scope = Services.CreateAsyncScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        await db.Database.EnsureDeletedAsync();
-        await db.Database.EnsureCreatedAsync(); // schema from the current model (migrations are validated separately)
-        var roles = scope.ServiceProvider.GetRequiredService<RoleManager<Roles>>();
-        foreach (var r in RoleNames.All)
-            if (!await roles.RoleExistsAsync(r)) await roles.CreateAsync(new Roles(r));
-        await ReferenceDataSeeder.SeedAsync(db, CancellationToken.None);
+        _ = Services;
+        return Task.CompletedTask;
     }
 
     public new async Task DisposeAsync()
     {
-        if (!string.IsNullOrWhiteSpace(BaseConnectionString))
-        {
-            await using var scope = Services.CreateAsyncScope();
-            await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.EnsureDeletedAsync();
-        }
         await base.DisposeAsync();
+        SqliteConnection.ClearAllPools(); // release file handles before deleting
+        foreach (var f in new[] { _databaseFile, _databaseFile + "-wal", _databaseFile + "-shm" })
+            try { File.Delete(f); } catch { }
         try { Directory.Delete(_storage, true); } catch { }
     }
 
