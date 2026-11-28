@@ -3,51 +3,9 @@ import 'package:get/get.dart';
 
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
-import 'paged_view_model.dart';
 import 'ui.dart';
 
-class DiscoveryViewModel extends PagedViewModel {
-  DiscoveryViewModel(ApiRepository repository)
-    : super(repository, '/discovery/recommended');
-
-  final reacting = false.obs;
-  RangeValues ages = const RangeValues(18, 75);
-  bool verified = false;
-  bool global = false;
-
-  Future<void> filter(
-    RangeValues range,
-    bool verifiedOnly,
-    bool globalDiscovery,
-  ) {
-    ages = range;
-    verified = verifiedOnly;
-    global = globalDiscovery;
-    items.clear();
-    return refresh(
-      filters: {
-        'minAge': ages.start.round(),
-        'maxAge': ages.end.round(),
-        'verifiedOnly': verified,
-        'global': global,
-      },
-    );
-  }
-
-  Future<Json?> react(Json entry, String? action) async {
-    if (reacting.value || !items.contains(entry)) return null;
-    reacting.value = true;
-    try {
-      final id = jsonObject(entry['profile'])['id'] as String;
-      final response = await repository.react(id, action);
-      items.remove(entry);
-      if (items.length < 3 && hasMore.value) more();
-      return response;
-    } finally {
-      reacting.value = false;
-    }
-  }
-}
+import 'discovery_view_model.dart';
 
 class DiscoveryScreen extends StatefulWidget {
   const DiscoveryScreen(this.repository, {required this.openChat, super.key});
@@ -74,7 +32,10 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
   }
 
   Future<void> _filters() async {
-    var range = _viewModel.ages;
+    var range = RangeValues(
+      _viewModel.minAge.toDouble(),
+      _viewModel.maxAge.toDouble(),
+    );
     var verified = _viewModel.verified;
     var global = _viewModel.global;
     final save = await showModalBottomSheet<bool>(
@@ -94,8 +55,8 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                 RangeSlider(
                   values: range,
                   min: 18,
-                  max: 100,
-                  divisions: 82,
+                  max: 120,
+                  divisions: 102,
                   onChanged: (value) => update(() => range = value),
                 ),
                 SwitchListTile(
@@ -118,8 +79,14 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         ),
       ),
     );
-    if (mounted && save == true)
-      await _viewModel.filter(range, verified, global);
+    if (mounted && save == true) {
+      await _viewModel.filter(
+        range.start.round(),
+        range.end.round(),
+        verified,
+        global,
+      );
+    }
   }
 
   Future<void> _react(Json entry, String? action) async {
@@ -155,6 +122,34 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
     }
   }
 
+  Future<void> _shareLocation() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Share your location?'),
+        content: const Text(
+          'Allow ratispar to process your device location for discovery. Other members can see approximate distance according to your privacy settings.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    try {
+      await _viewModel.shareLocation();
+    } catch (failure) {
+      if (mounted) showFailure(context, failure);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -172,8 +167,27 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       final busy = _viewModel.busy.value;
       final locked = _viewModel.reacting.value;
       final error = _viewModel.error.value;
+      final needsLocation = _viewModel.errorCode.value == 'LOCATION_REQUIRED';
+      final sharingLocation = _viewModel.sharingLocation.value;
       if (entry == null) {
-        if (busy) return const Center(child: CircularProgressIndicator());
+        if (busy || sharingLocation) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (needsLocation) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                const Text('Share your location to discover people nearby.'),
+                FilledButton(
+                  onPressed: _shareLocation,
+                  child: const Text('Share location'),
+                ),
+              ],
+            ),
+          );
+        }
         return EmptyState(
           Icons.explore_outlined,
           error ?? 'You’re all caught up. Try broadening your filters.',
@@ -200,8 +214,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                         ? null
                         : (details) {
                             final speed = details.primaryVelocity ?? 0;
-                            if (speed.abs() > 250)
+                            if (speed.abs() > 250) {
                               _react(entry, speed > 0 ? null : 'pass');
+                            }
                           },
                     onTap: () async {
                       final blocked = await Navigator.of(context).push<bool>(
@@ -212,8 +227,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                           ),
                         ),
                       );
-                      if (blocked == true && mounted)
-                        _viewModel.items.remove(entry);
+                      if (blocked == true && mounted) {
+                        _viewModel.hideMember(entry);
+                      }
                     },
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(32),
@@ -307,7 +323,7 @@ class MemberDetails extends StatefulWidget {
 }
 
 class _MemberDetailsState extends State<MemberDetails> {
-  late final _profile = widget.repository.object('/users/${widget.userId}');
+  late final _model = MemberDetailsViewModel(widget.repository, widget.userId);
 
   Future<void> _safety(bool block) async {
     const reasons = {
@@ -352,17 +368,10 @@ class _MemberDetailsState extends State<MemberDetails> {
     if (result == null || !mounted) return;
     try {
       if (block) {
-        await widget.repository.client.request(
-          'POST',
-          '/blocks/${widget.userId}',
-        );
+        await _model.block();
         if (mounted) Navigator.pop(context, true);
       } else {
-        await widget.repository.client.request(
-          'POST',
-          '/reports',
-          data: {'reportedUserId': widget.userId, 'reason': result},
-        );
+        await _model.report(result);
         if (mounted) showNotice(context, 'Report submitted.');
       }
     } catch (error) {
@@ -385,17 +394,18 @@ class _MemberDetailsState extends State<MemberDetails> {
       ],
     ),
     body: FutureBuilder(
-      future: _profile,
+      future: _model.profile,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return EmptyState(
+          return const EmptyState(
             Icons.person_off_outlined,
             'This profile is unavailable.',
           );
         }
         final profile = snapshot.data;
-        if (profile == null)
+        if (profile == null) {
           return const Center(child: CircularProgressIndicator());
+        }
         return ListView(
           padding: const EdgeInsets.all(20),
           children: [

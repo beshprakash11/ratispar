@@ -10,6 +10,7 @@ class PagedViewModel {
   final items = <Json>[].obs;
   final busy = false.obs;
   final error = RxnString();
+  final errorCode = RxnString();
   final hasMore = false.obs;
   String? _cursor;
   Json _filters = {};
@@ -29,6 +30,7 @@ class PagedViewModel {
     final request = ++_request;
     busy.value = true;
     error.value = null;
+    errorCode.value = null;
     try {
       final page = await repository.page(
         path,
@@ -45,6 +47,7 @@ class PagedViewModel {
       }
     } catch (failure) {
       if (request == _request) {
+        errorCode.value = failure is ApiFailure ? failure.code : null;
         error.value = failure is ApiFailure
             ? failure.message
             : 'Could not load this list.';

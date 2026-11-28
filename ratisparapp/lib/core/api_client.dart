@@ -15,10 +15,11 @@ List<Json> jsonList(Object? value) =>
     (value as List? ?? []).map(jsonObject).toList();
 
 class ApiFailure implements Exception {
-  const ApiFailure(this.message, {this.status, this.traceId});
+  const ApiFailure(this.message, {this.status, this.traceId, this.code});
   final String message;
   final int? status;
   final String? traceId;
+  final String? code;
 
   @override
   String toString() => message;
@@ -288,22 +289,32 @@ class ApiClient {
               error.response?.headers.value('X-Correlation-ID'))
         : error.response?.headers.value('X-Correlation-ID');
     if (payload is Map) {
+      final code = payload['code'];
+      final failureCode = code is String ? code : null;
       final errors = payload['errors'];
       if (errors is Map) {
         final messages = errors.values.expand(
           (value) => value is List ? value : [value],
         );
-        if (messages.isNotEmpty)
+        if (messages.isNotEmpty) {
           return ApiFailure(
             messages.join('\n'),
             status: status,
             traceId: traceId,
+            code: failureCode,
           );
+        }
       }
       final detail =
           payload['detail'] ?? payload['message'] ?? payload['title'];
-      if (detail is String && detail.isNotEmpty)
-        return ApiFailure(detail, status: status, traceId: traceId);
+      if (detail is String && detail.isNotEmpty) {
+        return ApiFailure(
+          detail,
+          status: status,
+          traceId: traceId,
+          code: failureCode,
+        );
+      }
     }
     return ApiFailure(
       switch (status) {

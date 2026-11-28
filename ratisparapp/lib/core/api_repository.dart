@@ -22,6 +22,167 @@ class ApiRepository {
   ApiRepository(this.client);
   final ApiClient client;
 
+  bool get isConfigured => client.configured;
+  ApiSession? get currentSession => client.session.value;
+  Future<void> restoreSession() => client.restore();
+  Future<void> signOut() => client.signOut();
+
+  Future<List<Json>> list(String path, {bool authenticated = true}) async =>
+      jsonList(await client.request('GET', path, authenticated: authenticated));
+
+  Future<Json> member(String id) => object('/users/$id');
+  Future<void> block(String id) => client.request('POST', '/blocks/$id');
+  Future<void> unblock(String id) => client.request('DELETE', '/blocks/$id');
+  Future<void> report(String id, String reason) => client.request(
+    'POST',
+    '/reports',
+    data: {'reportedUserId': id, 'reason': reason},
+  );
+
+  Future<void> updatePreference(String path, Json values) =>
+      client.request('PUT', path, data: values);
+
+  Future<Json> consents() async {
+    final response = await list('/users/me/consents');
+    const optional = {
+      'LocationProcessing': 'locationProcessing',
+      'SensitiveDataProcessing': 'sensitiveDataProcessing',
+      'MarketingCommunications': 'marketingCommunications',
+    };
+    return {
+      for (final entry in optional.entries)
+        entry.value: response.any(
+          (consent) =>
+              consent['consentType'] == entry.key && consent['granted'] == true,
+        ),
+    };
+  }
+
+  Future<void> setLocationConsent(bool granted) =>
+      updatePreference('/users/me/consents', {'locationProcessing': granted});
+
+  Future<void> updateLocation(double latitude, double longitude) =>
+      updatePreference('/users/me/location', {
+        'latitude': latitude,
+        'longitude': longitude,
+      });
+
+  Future<void> deleteAccount(String password) async {
+    await client.request(
+      'DELETE',
+      '/users/me',
+      data: {if (password.isNotEmpty) 'password': password},
+    );
+    await client.clear();
+  }
+
+  Future<void> readNotification(String id) =>
+      client.request('PATCH', '/notifications/$id/read');
+
+  Future<void> readConversation(String id) =>
+      client.request('POST', '/conversations/$id/read');
+
+  Future<void> editMessage(String id, String content) =>
+      client.request('PATCH', '/messages/$id', data: {'content': content});
+
+  Future<void> reactToMessage(String id, String emoji) =>
+      client.request('POST', '/messages/$id/reactions', data: {'emoji': emoji});
+
+  Future<void> deleteMessage(String id, {required bool forEveryone}) => client
+      .request('DELETE', '/messages/$id', query: {'forEveryone': forEveryone});
+
+  Future<Json> mediaStatus(String id, CancelToken cancellation) async =>
+      jsonObject(
+        await client.request(
+          'GET',
+          '/media/$id/status',
+          cancelToken: cancellation,
+        ),
+      );
+
+  Future<void> waitForMedia(
+    String id,
+    CancelToken cancellation, {
+    bool allowPendingModeration = false,
+    required String processingMessage,
+  }) async {
+    for (var attempt = 0; attempt < 15; attempt++) {
+      final status = await mediaStatus(id, cancellation);
+      final state = status['status'];
+      if (state == 'Ready' ||
+          state == 5 ||
+          (allowPendingModeration &&
+              (state == 'PendingModeration' || state == 4))) {
+        return;
+      }
+      if (const ['Rejected', 'Failed', 'Deleted', 6, 7, 8].contains(state)) {
+        throw ApiFailure(
+          status['error']?.toString() ?? 'The uploaded file was rejected.',
+          code: 'MEDIA_REJECTED',
+        );
+      }
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    throw ApiFailure(processingMessage);
+  }
+
+  Future<void> deleteMedia(String id) => client.request('DELETE', '/media/$id');
+
+  Future<Json> myProfile() => object('/users/me');
+  Future<Json> saveProfile(Json fields) async =>
+      jsonObject(await client.request('PATCH', '/users/me', data: fields));
+  Future<List<Json>> attachProfileMedia(
+    String id,
+    CancelToken cancellation,
+  ) async => jsonList(
+    await client.request(
+      'POST',
+      '/users/me/media',
+      data: {'mediaId': id, 'setPrimary': false},
+      cancelToken: cancellation,
+    ),
+  );
+  Future<List<Json>> makePrimaryProfileMedia(String id) async =>
+      jsonList(await client.request('PATCH', '/users/me/media/$id/primary'));
+  Future<void> removeProfileMedia(String id) =>
+      client.request('DELETE', '/users/me/media/$id');
+
+  Future<List<Json>> verificationHistory() => list('/verifications/me');
+  Future<void> submitSelfie(String id, CancelToken cancellation) =>
+      client.request(
+        'POST',
+        '/verifications',
+        data: {'type': 'Selfie', 'evidenceMediaId': id},
+        cancelToken: cancellation,
+      );
+
+  Future<List<Json>> subscriptionPlans() =>
+      list('/subscriptions/plans', authenticated: false);
+  Future<Json> subscription() => object('/subscriptions/me');
+
+  Future<void> verifyPurchase({
+    required bool restored,
+    required bool apple,
+    required String proof,
+  }) => client.request(
+    'POST',
+    restored ? '/subscriptions/restore' : '/subscriptions/verify-purchase',
+    data: {
+      'provider': apple ? 'AppleAppStore' : 'GooglePlay',
+      if (apple) 'transactionId': proof else 'purchaseToken': proof,
+    },
+  );
+
+  Future<String?> checkout(String planCode) async =>
+      jsonObject(
+            await client.request(
+              'POST',
+              '/subscriptions/checkout',
+              data: {'planCode': planCode},
+            ),
+          )['checkoutUrl']
+          as String?;
+
   Future<Json> object(String path) async =>
       jsonObject(await client.request('GET', path));
 
@@ -91,11 +252,13 @@ class ApiRepository {
     String? mediaId,
     String? replyTo,
     String type = 'Text',
+    CancelToken? cancellation,
   }) async {
     return jsonObject(
       await client.request(
         'POST',
         '/conversations/$conversationId/messages',
+        cancelToken: cancellation,
         data: {
           'clientMessageId': clientMessageId,
           'type': type,

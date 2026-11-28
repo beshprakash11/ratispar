@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-import '../core/api_client.dart';
 import '../core/api_repository.dart';
 import 'ui.dart';
+import 'settings_view_model.dart';
 import 'verification_screen.dart';
 import 'subscriptions_screen.dart';
 
@@ -18,7 +19,7 @@ class SettingsScreen extends StatelessWidget {
         for (final setting in const [
           (
             'Discovery preferences',
-            '/preferences',
+            PreferenceSection.discovery,
             {
               'globalDiscovery': 'Global discovery',
               'verifiedOnly': 'Verified profiles only',
@@ -27,7 +28,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           (
             'Profile privacy',
-            '/users/me/settings',
+            PreferenceSection.profilePrivacy,
             {
               'showAge': 'Show my age',
               'showDistance': 'Show approximate distance',
@@ -37,8 +38,18 @@ class SettingsScreen extends StatelessWidget {
             },
           ),
           (
+            'Privacy consents',
+            PreferenceSection.consents,
+            {
+              'locationProcessing': 'Allow location processing',
+              'sensitiveDataProcessing':
+                  'Allow sensitive preference processing',
+              'marketingCommunications': 'Allow marketing communications',
+            },
+          ),
+          (
             'Notifications',
-            '/notifications/preferences',
+            PreferenceSection.notifications,
             {
               'pushNewLike': 'New likes',
               'pushSuperLike': 'Super likes',
@@ -93,12 +104,7 @@ class SettingsScreen extends StatelessWidget {
             );
             if (!context.mounted || password == null) return;
             try {
-              await repository.client.request(
-                'DELETE',
-                '/users/me',
-                data: {if (password.isNotEmpty) 'password': password},
-              );
-              await repository.client.clear();
+              await SettingsViewModel(repository).deleteAccount(password);
             } catch (failure) {
               if (context.mounted) showFailure(context, failure);
             }
@@ -110,10 +116,10 @@ class SettingsScreen extends StatelessWidget {
 }
 
 class _PreferencePage extends StatefulWidget {
-  const _PreferencePage(this.repository, this.title, this.path, this.labels);
+  const _PreferencePage(this.repository, this.title, this.section, this.labels);
   final ApiRepository repository;
   final String title;
-  final String path;
+  final PreferenceSection section;
   final Map<String, String> labels;
 
   @override
@@ -121,55 +127,40 @@ class _PreferencePage extends StatefulWidget {
 }
 
 class _PreferencePageState extends State<_PreferencePage> {
-  Json? _values;
-  Object? _error;
-  bool _saving = false;
+  late final _model = PreferenceViewModel(widget.repository, widget.section);
 
   @override
   void initState() {
     super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    setState(() => _error = null);
-    try {
-      final values = await widget.repository.object(widget.path);
-      if (mounted) setState(() => _values = values);
-    } catch (failure) {
-      if (mounted) setState(() => _error = failure);
-    }
+    _model.load();
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
     try {
-      await widget.repository.client.request('PUT', widget.path, data: _values);
+      await _model.save();
       if (mounted) Navigator.pop(context);
     } catch (failure) {
       if (mounted) showFailure(context, failure);
-    } finally {
-      if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    final values = _values;
+  Widget build(BuildContext context) => Obx(() {
+    final values = _model.values.value;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
-      body: _error != null
+      body: _model.error.value != null
           ? EmptyState(
               Icons.error_outline,
               'Could not load these settings.',
-              retry: _load,
+              retry: _model.load,
             )
           : values == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                if (widget.path == '/preferences')
+                if (widget.section == PreferenceSection.discovery)
                   if (values['minAge'] case final int minAge)
                     if (values['maxAge'] case final int maxAge) ...[
                       Text('Age range: $minAge–$maxAge'),
@@ -181,11 +172,11 @@ class _PreferencePageState extends State<_PreferencePage> {
                           minAge.clamp(18, 120).toDouble(),
                           maxAge.clamp(18, 120).toDouble(),
                         ),
-                        onChanged: _saving
+                        onChanged: _model.saving.value
                             ? null
-                            : (value) => setState(() {
-                                values['minAge'] = value.start.round();
-                                values['maxAge'] = value.end.round();
+                            : (value) => _model.update({
+                                'minAge': value.start.round(),
+                                'maxAge': value.end.round(),
                               }),
                       ),
                     ],
@@ -194,19 +185,18 @@ class _PreferencePageState extends State<_PreferencePage> {
                     SwitchListTile(
                       title: Text(label.value),
                       value: values[label.key] as bool,
-                      onChanged: _saving
+                      onChanged: _model.saving.value
                           ? null
-                          : (value) =>
-                                setState(() => values[label.key] = value),
+                          : (value) => _model.update({label.key: value}),
                     ),
                 FilledButton(
-                  onPressed: _saving ? null : _save,
-                  child: Text(_saving ? 'Saving…' : 'Save'),
+                  onPressed: _model.saving.value ? null : _save,
+                  child: Text(_model.saving.value ? 'Saving…' : 'Save'),
                 ),
               ],
             ),
     );
-  }
+  });
 }
 
 class _BlockedMembers extends StatefulWidget {
@@ -218,60 +208,66 @@ class _BlockedMembers extends StatefulWidget {
 }
 
 class _BlockedMembersState extends State<_BlockedMembers> {
-  late Future<ApiPage> _page = widget.repository.page('/blocks');
+  late final _model = BlockedMembersViewModel(widget.repository);
+
+  @override
+  void initState() {
+    super.initState();
+    _model.refresh();
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  Future<void> _unblock(String id) async {
+    try {
+      await _model.unblock(id);
+    } catch (failure) {
+      if (mounted) showFailure(context, failure);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Blocked members')),
-    body: FutureBuilder(
-      future: _page,
-      builder: (context, snapshot) {
-        if (snapshot.hasError)
-          return EmptyState(
-            Icons.error_outline,
-            'Could not load blocked members.',
-            retry: () =>
-                setState(() => _page = widget.repository.page('/blocks')),
-          );
-        final page = snapshot.data;
-        if (page == null)
-          return const Center(child: CircularProgressIndicator());
-        if (page.items.isEmpty)
-          return const EmptyState(Icons.block, 'You have no blocked members.');
-        return ListView(
-          children: [
-            for (final item in page.items)
-              ListTile(
-                title: Text(displayName(item)),
-                trailing: TextButton(
-                  onPressed: () async {
-                    try {
-                      await widget.repository.client.request(
-                        'DELETE',
-                        '/blocks/${item['userId']}',
-                      );
-                      if (mounted)
-                        setState(
-                          () => _page = widget.repository.page('/blocks'),
-                        );
-                    } catch (failure) {
-                      if (context.mounted) showFailure(context, failure);
-                    }
-                  },
-                  child: const Text('Unblock'),
-                ),
-              ),
-            if (page.next != null)
-              TextButton(
-                onPressed: () => setState(() {
-                  _page = widget.repository.page('/blocks', cursor: page.next);
-                }),
-                child: const Text('Next page'),
-              ),
-          ],
+    body: Obx(() {
+      final items = _model.items.toList();
+      final error = _model.error.value;
+      final busy = _model.busy.value;
+      final more = _model.hasMore.value;
+      final updating = _model.unblocking.value;
+      if (items.isEmpty) {
+        if (busy) return const Center(child: CircularProgressIndicator());
+        return EmptyState(
+          Icons.block,
+          error ?? 'You have no blocked members.',
+          retry: error == null ? null : _model.refresh,
         );
-      },
-    ),
+      }
+      return ListView(
+        children: [
+          for (final item in items)
+            ListTile(
+              title: Text(displayName(item)),
+              trailing: TextButton(
+                onPressed: updating
+                    ? null
+                    : () => _unblock(item['userId'] as String),
+                child: const Text('Unblock'),
+              ),
+            ),
+          if (error != null) Text(error),
+          if (more)
+            TextButton(
+              onPressed: busy ? null : _model.more,
+              child: const Text('Load more'),
+            ),
+        ],
+      );
+    }),
   );
 }
 

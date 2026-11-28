@@ -6,10 +6,9 @@ import 'package:get/get.dart';
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
 import '../core/realtime.dart';
-import '../core/push_device.dart';
 import 'chat_screen.dart';
 import 'discovery_screen.dart';
-import 'paged_view_model.dart';
+import 'home_view_model.dart';
 import 'profile_screen.dart';
 import 'ui.dart';
 
@@ -22,53 +21,36 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final _realtime = Realtime(widget.repository.client, _hubUrl);
-  late final _push = PushDevice(widget.repository.client);
-  final _pushSubscriptions = <StreamSubscription<dynamic>>[];
-  int _tab = 0;
-
-  String get _hubUrl {
-    const override = String.fromEnvironment('SIGNALR_HUB_URL');
-    return override.isEmpty
-        ? widget.repository.client.resolveUrl('/hubs/chat')
-        : override;
-  }
+  late final _model = HomeViewModel(widget.repository);
+  StreamSubscription<HomeEvent>? _events;
 
   @override
   void initState() {
     super.initState();
-    _realtime.start();
-    _pushSubscriptions.addAll([
-      _push.foreground.stream.listen((_) {
-        if (mounted) showNotice(context, 'You have a new notification.');
-      }),
-      _push.opened.stream.listen((message) {
-        if (!mounted) return;
-        final conversation = message.data['conversationId'];
-        if (conversation is String) {
-          _openChat(conversation, 'Conversation');
-        } else {
-          setState(() => _tab = 3);
-        }
-      }),
-    ]);
-    _push.start();
+    _events = _model.events.listen((event) {
+      if (!mounted) return;
+      switch (event) {
+        case HomeNotificationReceived():
+          showNotice(context, 'You have a new notification.');
+        case HomeConversationOpened(:final id):
+          _openChat(id, 'Conversation');
+      }
+    });
+    _model.start();
   }
 
   @override
   void dispose() {
-    for (final subscription in _pushSubscriptions) {
-      subscription.cancel();
-    }
-    _push.dispose();
-    _realtime.dispose();
+    _events?.cancel();
+    _model.dispose();
     super.dispose();
   }
 
   void _openChat(String id, String name) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => ChatScreen(widget.repository, _realtime, id, name),
+        builder: (_) =>
+            ChatScreen(widget.repository, _model.realtime, id, name),
       ),
     );
   }
@@ -79,18 +61,19 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context) {
           Widget feed(String path, String title) => _ListScreen(
             widget.repository,
-            _realtime,
+            _model.realtime,
             title: title,
             path: path,
             events: const {'ReceiveNotification', 'NewMatch'},
             empty: 'No likes in this list yet.',
             item: (item) {
               final raw = item['profile'];
-              if (raw is! Map)
+              if (raw is! Map) {
                 return const ListTile(
                   leading: Icon(Icons.lock_outline),
                   title: Text('Profile unavailable for your plan'),
                 );
+              }
               final profile = jsonObject(raw);
               return _member(
                 profile,
@@ -152,12 +135,13 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
   @override
-  Widget build(BuildContext context) {
-    final page = switch (_tab) {
+  Widget build(BuildContext context) => Obx(() {
+    final tab = _model.tab.value;
+    final page = switch (tab) {
       0 => DiscoveryScreen(widget.repository, openChat: _openChat),
       1 => _ListScreen(
         widget.repository,
-        _realtime,
+        _model.realtime,
         title: 'Matches',
         actions: [
           IconButton(
@@ -182,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       2 => _ListScreen(
         widget.repository,
-        _realtime,
+        _model.realtime,
         title: 'Messages',
         path: '/conversations',
         events: const {
@@ -210,45 +194,43 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       3 => _ListScreen(
         widget.repository,
-        _realtime,
+        _model.realtime,
         title: 'Notifications',
         path: '/notifications',
         events: const {'ReceiveNotification', 'Reconnected'},
         empty: 'No notifications yet.',
-        item: (item) => ListTile(
-          leading: Icon(
-            item['isRead'] == true
-                ? Icons.notifications_none
-                : Icons.notifications_active,
-            color: coral,
-          ),
-          title: Text(item['title']?.toString() ?? 'Notification'),
-          subtitle: Text(item['message']?.toString() ?? ''),
-          onTap: () async {
-            try {
-              await widget.repository.client.request(
-                'PATCH',
-                '/notifications/${item['id']}/read',
-              );
-              final data = item['data'];
-              if (mounted && data is Map && data['conversationId'] is String) {
-                _openChat(data['conversationId'] as String, 'Conversation');
-              } else if (mounted) {
-                showNotice(context, 'Marked as read.');
+        item: (item) => Obx(
+          () => ListTile(
+            leading: Icon(
+              _model.isNotificationRead(item)
+                  ? Icons.notifications_none
+                  : Icons.notifications_active,
+              color: coral,
+            ),
+            title: Text(item['title']?.toString() ?? 'Notification'),
+            subtitle: Text(item['message']?.toString() ?? ''),
+            onTap: () async {
+              try {
+                final conversation = await _model.readNotification(item);
+                if (mounted && conversation != null) {
+                  _openChat(conversation, 'Conversation');
+                } else if (mounted) {
+                  showNotice(this.context, 'Marked as read.');
+                }
+              } catch (error) {
+                if (mounted) showFailure(this.context, error);
               }
-            } catch (error) {
-              if (mounted) showFailure(context, error);
-            }
-          },
+            },
+          ),
         ),
       ),
       _ => ProfileScreen(widget.repository),
     };
     return Scaffold(
-      body: KeyedSubtree(key: ValueKey(_tab), child: page),
+      body: KeyedSubtree(key: ValueKey(tab), child: page),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (value) => setState(() => _tab = value),
+        selectedIndex: tab,
+        onDestinationSelected: _model.selectTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.explore_outlined),
@@ -273,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
-  }
+  });
 }
 
 class _ListScreen extends StatefulWidget {
@@ -301,24 +283,21 @@ class _ListScreen extends StatefulWidget {
 }
 
 class _ListScreenState extends State<_ListScreen> {
-  late final _model = PagedViewModel(widget.repository, widget.path);
-  StreamSubscription<String>? _events;
-  Timer? _refresh;
+  late final _model = LiveFeedViewModel(
+    widget.repository,
+    widget.path,
+    widget.realtime,
+    widget.events,
+  );
 
   @override
   void initState() {
     super.initState();
-    _model.refresh();
-    _events = widget.realtime.events.where(widget.events.contains).listen((_) {
-      _refresh?.cancel();
-      _refresh = Timer(const Duration(milliseconds: 350), _model.refresh);
-    });
+    _model.start();
   }
 
   @override
   void dispose() {
-    _refresh?.cancel();
-    _events?.cancel();
     _model.dispose();
     super.dispose();
   }
@@ -353,13 +332,14 @@ class _ListScreenState extends State<_ListScreen> {
         onRefresh: _model.refresh,
         child: ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          itemCount: items.length + (more ? 1 : 0),
-          itemBuilder: (context, index) => index == items.length
-              ? TextButton(
-                  onPressed: busy ? null : _model.more,
-                  child: const Text('Load more'),
-                )
-              : widget.item(items[index]),
+          itemCount: items.length + (more || error != null ? 1 : 0),
+          itemBuilder: (context, index) {
+            if (index < items.length) return widget.item(items[index]);
+            return TextButton(
+              onPressed: busy ? null : (more ? _model.more : _model.refresh),
+              child: Text(error == null ? 'Load more' : '$error Try again'),
+            );
+          },
         ),
       );
     }),

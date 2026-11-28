@@ -4,9 +4,11 @@ import 'package:get/get.dart';
 import 'core/api_client.dart';
 import 'core/api_repository.dart';
 import 'features/auth_screen.dart';
+import 'features/auth_view_model.dart';
 import 'features/home_screen.dart';
-import 'features/ui.dart';
 import 'features/recovery_screen.dart';
+import 'features/ui.dart';
+import 'features/welcome_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -47,7 +49,7 @@ class MyApp extends StatelessWidget {
       ),
     ),
     home: Obx(() {
-      final current = session.repository.client.session.value;
+      final current = session.currentSession;
       if (session.loading.value) {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
@@ -65,7 +67,7 @@ class MyApp extends StatelessWidget {
                 link.path == '/reset-password') {
               return RecoveryScreen(session.repository, link, signIn);
             }
-            return signIn;
+            return WelcomeScreen(session);
           },
         ),
       );

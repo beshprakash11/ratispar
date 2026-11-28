@@ -1,4 +1,3 @@
-import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -10,81 +9,7 @@ import 'ui.dart';
 import 'settings_screen.dart';
 import 'profile_catalog_screen.dart';
 
-class ProfileViewModel {
-  ProfileViewModel(this.repository);
-  final ApiRepository repository;
-  final profile = Rxn<Json>();
-  final media = <Json>[].obs;
-  final error = RxnString();
-  final busy = false.obs;
-  final progress = Rxn<double>();
-  CancelToken? _cancel;
-  String? _unattached;
-
-  Future<void> load() async {
-    busy.value = true;
-    error.value = null;
-    try {
-      profile.value = await repository.object('/users/me');
-      media.assignAll(
-        jsonList(await repository.client.request('GET', '/users/me/media')),
-      );
-    } catch (failure) {
-      error.value = failure is ApiFailure
-          ? failure.message
-          : 'Your profile could not be loaded.';
-    } finally {
-      busy.value = false;
-    }
-  }
-
-  Future<void> save(Json fields) async {
-    profile.value = jsonObject(
-      await repository.client.request('PATCH', '/users/me', data: fields),
-    );
-  }
-
-  Future<void> upload(PlatformFile file, String purpose) async {
-    if (progress.value != null) return;
-    final cancel = _cancel = CancelToken();
-    progress.value = 0;
-    try {
-      _unattached ??= await repository.upload(
-        file.xFile,
-        purpose,
-        progress: (value) => progress.value = value,
-        cancellation: cancel,
-      );
-      media.assignAll(
-        jsonList(
-          await repository.client.request(
-            'POST',
-            '/users/me/media',
-            data: {'mediaId': _unattached, 'setPrimary': false},
-            cancelToken: cancel,
-          ),
-        ),
-      );
-      _unattached = null;
-    } finally {
-      _cancel = null;
-      progress.value = null;
-    }
-  }
-
-  void cancel() => _cancel?.cancel();
-
-  Future<void> remove(String id) async {
-    await repository.client.request('DELETE', '/users/me/media/$id');
-    media.removeWhere((entry) => entry['mediaId'] == id);
-  }
-
-  Future<void> makePrimary(String id) async => media.assignAll(
-    jsonList(
-      await repository.client.request('PATCH', '/users/me/media/$id/primary'),
-    ),
-  );
-}
+import 'profile_view_model.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen(this.repository, {super.key});
@@ -132,14 +57,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       };
       final file = await FilePicker.pickFile(type: type);
       if (file == null || !mounted) return;
-      await _viewModel.upload(file, purpose);
-      if (mounted)
+      await _viewModel.upload(file.xFile, purpose);
+      if (mounted) {
         showNotice(
           context,
           'Media added. It will appear when processing is complete.',
         );
+      }
     } catch (error) {
       if (mounted) showFailure(context, error);
+    }
+  }
+
+  Future<void> _pendingMediaAction({required bool discard}) async {
+    try {
+      if (discard) {
+        await _viewModel.discardMedia();
+      } else {
+        await _viewModel.retryMedia();
+        if (mounted) showNotice(context, 'Media added.');
+      }
+    } catch (failure) {
+      if (mounted) showFailure(context, failure);
     }
   }
 
@@ -158,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _signOut() async {
     try {
-      await widget.repository.client.signOut();
+      await _viewModel.signOut();
     } catch (_) {
       if (mounted) showNotice(context, 'Signed out locally.');
     }
@@ -189,6 +128,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final profile = _viewModel.profile.value;
       final error = _viewModel.error.value;
       final progress = _viewModel.progress.value;
+      final hasPendingMedia = _viewModel.hasPendingMedia;
       final busy = _viewModel.busy.value;
       final media = _viewModel.media.toList();
       if (profile == null) {
@@ -261,6 +201,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                 ],
               ),
+            if (hasPendingMedia && progress == null)
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: () => _pendingMediaAction(discard: false),
+                    child: const Text('Retry adding media'),
+                  ),
+                  TextButton(
+                    onPressed: () => _pendingMediaAction(discard: true),
+                    child: const Text('Discard pending media'),
+                  ),
+                ],
+              ),
             Wrap(
               spacing: 8,
               children: [
@@ -270,7 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ('ProfileVoiceIntro', 'Add audio intro'),
                 ])
                   OutlinedButton(
-                    onPressed: progress == null
+                    onPressed: progress == null && !hasPendingMedia
                         ? () => _upload(action.$1)
                         : null,
                     child: Text(action.$2),
