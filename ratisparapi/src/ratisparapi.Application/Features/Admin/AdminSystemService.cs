@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Caching.Memory;
 using ratisparapi.Application.Abstractions;
 using ratisparapi.Application.Common;
 using ratisparapi.Application.Features.NotificationCenter;
@@ -35,7 +34,6 @@ public sealed class AdminSystemService(
     INotificationService notifications,
     IJobScheduler jobs,
     IAuditLogger audit,
-    IMemoryCache cache,
     TimeProvider clock) : IAdminSystemService
 {
     private static readonly SubscriptionStatus[] Live = [SubscriptionStatus.Active, SubscriptionStatus.Cancelled, SubscriptionStatus.GracePeriod];

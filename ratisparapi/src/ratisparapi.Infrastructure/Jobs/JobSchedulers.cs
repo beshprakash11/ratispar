@@ -18,13 +18,13 @@ public sealed class HangfireOptions
 
 public sealed class HangfireJobScheduler(IBackgroundJobClient client) : IJobScheduler
 {
-    public string Enqueue<T>(Expression<Func<T, Task>> job) => client.Enqueue(job);
+    public string Enqueue<T>(Expression<Func<T, Task>> job) where T : notnull => client.Enqueue(job);
 }
 
 /// <summary>Fallback when Hangfire is disabled: runs the job once in the background (not persistent, no retries). Logged as such.</summary>
 public sealed class InProcessJobScheduler(IServiceScopeFactory scopes, ILogger<InProcessJobScheduler> logger) : IJobScheduler
 {
-    public string Enqueue<T>(Expression<Func<T, Task>> job)
+    public string Enqueue<T>(Expression<Func<T, Task>> job) where T : notnull
     {
         var id = Guid.NewGuid().ToString("N");
         var compiled = job.Compile();

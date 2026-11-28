@@ -76,5 +76,5 @@ public interface ISmsSender
 /// <summary>Persistent background jobs (Hangfire). Jobs must be idempotent; failures are retried automatically.</summary>
 public interface IJobScheduler
 {
-    string Enqueue<T>(System.Linq.Expressions.Expression<Func<T, Task>> job);
+    string Enqueue<T>(System.Linq.Expressions.Expression<Func<T, Task>> job) where T : notnull;
 }

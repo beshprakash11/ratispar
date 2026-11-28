@@ -22,7 +22,6 @@ public sealed class RecurringJobs(
     IAccountDeletionService deletions,
     IDataExportService exports,
     IPushNotificationSender push,
-    IStorageService storage,
     TimeProvider clock,
     IOptions<DataRetentionOptions> retention,
     IOptions<VerificationOptions> verification,
