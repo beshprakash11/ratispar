@@ -1,1 +1,0 @@
-ASPNETCORE_ENVIRONMENT=Development dotnet run --project ratisparapi/ratisparapi.csproj --no-launch-profile -- --migrate
