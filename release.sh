@@ -4,7 +4,8 @@ set -euo pipefail
 repo_dir=$(cd "$(dirname "$0")" && pwd)
 flutter_dir="$repo_dir/ratisparapp"
 api_dir="$repo_dir/ratisparapi"
-publish_dir="${PUBLISH_DIR:-$api_dir/publish}"
+release_root="${RELEASE_DIR:-$repo_dir/release}"
+publish_dir="$release_root/ratisparapi"
 web_build_dir=$(mktemp -d "${TMPDIR:-/tmp}/ratispar-web.XXXXXX")
 
 cleanup() {
