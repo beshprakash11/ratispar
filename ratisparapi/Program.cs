@@ -145,7 +145,10 @@ namespace ratisparapi
             app.UseMiddleware<ActivityTrackingMiddleware>();
 
             app.MapControllers();
-            app.MapFallbackToFile("index.html");
+            // The Flutter SPA entry point must be public so unauthenticated
+            // visitors can reach the welcome/sign-in screen. API endpoints
+            // remain protected by the global fallback authorization policy.
+            app.MapFallbackToFile("index.html").AllowAnonymous();
             var hangfireOptions = app.Configuration.GetSection(HangfireOptions.Section).Get<HangfireOptions>() ?? new HangfireOptions();
             if (hangfireOptions.Enabled && hangfireOptions.DashboardEnabled)
                 app.MapHangfireDashboard("/admin/hangfire", new DashboardOptions

@@ -15,8 +15,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\ratisparapi.csproj" />
-    <ProjectReference Include="..\..\src\ratisparapi.Application\ratisparapi.Application.csproj" />
-    <ProjectReference Include="..\..\src\ratisparapi.Infrastructure\ratisparapi.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

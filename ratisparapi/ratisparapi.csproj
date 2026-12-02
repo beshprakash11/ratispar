@@ -6,17 +6,17 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- Layer projects (src/, tests/) and generated folders (publish/, deploy/, postman/) stay out of this project's default globbing. -->
+  <!-- Tests and generated folders stay out of this project's default globbing. -->
   <ItemGroup>
-    <Compile Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
-    <Content Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
-    <None Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
-    <EmbeddedResource Remove="src/**;tests/**;publish/**;deploy/**;postman/**;_to_delete/**" />
+    <EmbeddedResource Include="Infrastructure\Persistence\Sql\*.sql" />
+    <InternalsVisibleTo Include="ratisparapi.Tests" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="src\ratisparapi.Infrastructure\ratisparapi.Infrastructure.csproj" />
-    <ProjectReference Include="src\ratisparapi.Application\ratisparapi.Application.csproj" />
+    <Compile Remove="tests/**;publish/**;deploy/**;postman/**;_to_delete/**;**/bin/**;**/obj/**" />
+    <Content Remove="tests/**;publish/**;deploy/**;postman/**;_to_delete/**;**/bin/**;**/obj/**" />
+    <None Remove="tests/**;publish/**;deploy/**;postman/**;_to_delete/**;**/bin/**;**/obj/**" />
+    <EmbeddedResource Remove="tests/**;publish/**;deploy/**;postman/**;_to_delete/**;**/bin/**;**/obj/**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -26,6 +26,22 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageReference Include="NetTopologySuite" Version="2.6.0" />
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" Version="12.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="MailKit" Version="4.18.2" />
+    <PackageReference Include="Hangfire.AspNetCore" Version="1.8.14" />
+    <PackageReference Include="Hangfire.SqlServer" Version="1.8.14" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="SkiaSharp" Version="3.116.1" />
+    <PackageReference Include="AWSSDK.S3" Version="3.7.400" />
+    <PackageReference Include="Azure.Storage.Blobs" Version="12.24.0" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.15" />
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="8.1.1" />
   </ItemGroup>
