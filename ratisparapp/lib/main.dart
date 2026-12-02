@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -12,12 +13,19 @@ import 'features/welcome_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // A local backend is the zero-configuration development default. Production
-  // builds can still override this with --dart-define=API_BASE_URL=...
-  final base = const String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'https://localhost:7168/api/v1',
-  ).trim();
+  // Resolution order for the API origin:
+  //   1. An explicit --dart-define=API_BASE_URL=... always wins.
+  //   2. On web with no override, talk to the origin that served the app
+  //      (the API hosts the SPA from wwwroot), so a plain `flutter build web`
+  //      works in production without baking in a host.
+  //   3. On native (and SSR) with no override, fall back to the local dev API.
+  const defined = String.fromEnvironment('API_BASE_URL');
+  final base = (defined.trim().isNotEmpty
+          ? defined.trim()
+          : kIsWeb
+              ? '${Uri.base.origin}/api/v1'
+              : 'https://localhost:7168/api/v1')
+      .trim();
   final normalized = base.replaceFirst(RegExp(r'/+$'), '');
   final client = Get.put(ApiClient(normalized), permanent: true);
   final repository = Get.put(ApiRepository(client), permanent: true);
