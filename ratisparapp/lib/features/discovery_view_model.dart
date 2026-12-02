@@ -112,7 +112,21 @@ class MemberDetailsViewModel {
   MemberDetailsViewModel(this._repository, this._id);
   final ApiRepository _repository;
   final String _id;
-  late final profile = _repository.member(_id);
+  final profile = Rxn<Json>();
+  final loading = false.obs;
+  final error = RxnString();
+
+  Future<void> load() async {
+    loading.value = true;
+    error.value = null;
+    try {
+      profile.value = await _repository.member(_id);
+    } catch (failure) {
+      error.value = failure.toString();
+    } finally {
+      loading.value = false;
+    }
+  }
 
   Future<void> block() => _repository.block(_id);
   Future<void> report(String reason) => _repository.report(_id, reason);

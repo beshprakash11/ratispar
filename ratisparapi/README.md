@@ -48,26 +48,26 @@ postman/                      Postman collection + local environment
 ## Prerequisites
 
 - .NET 10 SDK
-- For local development and tests: nothing else. The Development environment and the integration tests use **SQLite** (a local file).
+- For local development: SQL Server access configured in `appsettings.Development.json`. Integration tests use **SQLite** in isolated temporary files.
 - For production: SQL Server 2019+
 - FFmpeg and FFprobe (needed for video and voice. On macOS: `brew install ffmpeg`, then set `FFmpeg__FfmpegPath=/opt/homebrew/bin/ffmpeg` and `FFmpeg__FfprobePath=/opt/homebrew/bin/ffprobe`)
 
-## Run locally (SQLite)
+## Run locally (SQL Server)
 
-`appsettings.Development.json` sets `Database:Provider=Sqlite` with the file `ratispar-dev.db`. No database server is needed.
+`appsettings.Development.json` sets `Database:Provider=SqlServer`, enables migrations, and supplies the development SQL Server connection string. Keep that file local and never commit its credentials.
 
 ```bash
 # 1. JWT signing key (never commit it)
 dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)"
 
-# 2. Build and run. The SQLite schema and seed data are created on first start.
+# 2. Build and run. Pending SQL Server migrations and seed data are applied on startup.
 ./build.sh
 dotnet run
 ```
 
-After you change the entity model, delete `ratispar-dev.db` (plus `-wal`/`-shm`). The SQLite schema is created with `EnsureCreated`, which doesn't alter an existing file.
+For a deliberate migration-only run, use `dotnet run -- --migrate`.
 
-The SQLite mode is for development and testing only:
+The SQLite mode is for automated testing and optional offline development only:
 - No EF migrations. They're generated for SQL Server.
 - No Hangfire. It needs SQL Server storage and must be disabled, so the scheduled retention, expiry and cleanup jobs don't run. Media housekeeping and the outbox still run in-process.
 - Distances are computed with a haversine function instead of SQL Server `geography`. The results are the same to within about 0.5%.

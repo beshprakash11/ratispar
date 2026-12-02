@@ -23,6 +23,12 @@ class _ProfileCatalogScreenState extends State<ProfileCatalogScreen> {
     widget.profile,
   );
 
+  @override
+  void initState() {
+    super.initState();
+    _model.load();
+  }
+
   Future<void> _save() async {
     try {
       await _model.save();
@@ -64,62 +70,59 @@ class _ProfileCatalogScreenState extends State<ProfileCatalogScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Make your profile yours')),
-    body: FutureBuilder(
-      future: _model.catalog,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const EmptyState(
-            Icons.error_outline,
-            'Profile options are unavailable.',
-          );
-        }
-        final catalog = snapshot.data;
-        if (catalog == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return Obx(
-          () => ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _choices(
-                'Interests',
-                catalog.interests,
-                _model.interests,
-                _model.selectInterest,
-              ),
-              _choices(
-                'Languages',
-                catalog.languages,
-                _model.languages,
-                _model.selectLanguage,
-              ),
-              ExpansionTile(
-                title: const Text('Profile prompts'),
-                children: [
-                  for (final prompt in catalog.prompts)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: TextFormField(
-                        initialValue: _model.answers[prompt['id']],
-                        enabled: !_model.saving.value,
-                        decoration: InputDecoration(
-                          labelText: prompt['text'] as String,
-                        ),
-                        onChanged: (value) =>
-                            _model.answer(prompt['id'] as String, value),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _model.saving.value ? null : _save,
-                child: Text(_model.saving.value ? 'Saving…' : 'Save profile'),
-              ),
-            ],
-          ),
+    body: Obx(() {
+      if (_model.error.value != null) {
+        return const EmptyState(
+          Icons.error_outline,
+          'Profile options are unavailable.',
         );
-      },
-    ),
+      }
+      final catalog = _model.catalog.value;
+      if (catalog == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return Obx(
+        () => ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _choices(
+              'Interests',
+              catalog.interests,
+              _model.interests,
+              _model.selectInterest,
+            ),
+            _choices(
+              'Languages',
+              catalog.languages,
+              _model.languages,
+              _model.selectLanguage,
+            ),
+            ExpansionTile(
+              title: const Text('Profile prompts'),
+              children: [
+                for (final prompt in catalog.prompts)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextFormField(
+                      initialValue: _model.answers[prompt['id']],
+                      enabled: !_model.saving.value,
+                      decoration: InputDecoration(
+                        labelText: prompt['text'] as String,
+                      ),
+                      onChanged: (value) =>
+                          _model.answer(prompt['id'] as String, value),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _model.saving.value ? null : _save,
+              child: Text(_model.saving.value ? 'Saving…' : 'Save profile'),
+            ),
+          ],
+        ),
+      );
+    }),
   );
 }

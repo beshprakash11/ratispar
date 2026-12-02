@@ -9,14 +9,27 @@ class VerificationViewModel {
   VerificationViewModel(this._repository);
 
   final ApiRepository _repository;
-  late final history = _repository.verificationHistory().obs;
+  final history = Rxn<List<Json>>();
+  final loading = false.obs;
+  final error = RxnString();
   final progress = Rxn<double>();
   CancelToken? _cancellation;
   String? _evidence;
 
   bool get hasEvidence => _evidence != null;
 
-  void reload() => history.value = _repository.verificationHistory();
+  Future<void> reload() async {
+    loading.value = true;
+    error.value = null;
+    try {
+      history.value = await _repository.verificationHistory();
+    } catch (failure) {
+      error.value = failure.toString();
+    } finally {
+      loading.value = false;
+    }
+  }
+
   void cancel() => _cancellation?.cancel();
 
   Future<bool> submit(XFile? file) async {

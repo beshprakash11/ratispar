@@ -17,6 +17,12 @@ class VerificationScreen extends StatefulWidget {
 class _VerificationScreenState extends State<VerificationScreen> {
   late final _model = VerificationViewModel(widget.repository);
 
+  @override
+  void initState() {
+    super.initState();
+    _model.reload();
+  }
+
   Future<void> _submit() async {
     try {
       final selected = _model.hasEvidence
@@ -72,27 +78,23 @@ class _VerificationScreenState extends State<VerificationScreen> {
                 ),
               ],
             ),
-          FutureBuilder(
-            future: _model.history.value,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return TextButton(
-                  onPressed: _model.reload,
-                  child: const Text('Could not load verifications. Retry'),
-                );
-              }
-              if (!snapshot.hasData) return const LinearProgressIndicator();
-              return Column(
-                children: [
-                  for (final entry in snapshot.data!)
-                    ListTile(
-                      title: Text(entry['type']?.toString() ?? 'Verification'),
-                      subtitle: Text(entry['status']?.toString() ?? ''),
-                    ),
-                ],
-              );
-            },
-          ),
+          if (_model.error.value != null)
+            TextButton(
+              onPressed: _model.reload,
+              child: const Text('Could not load verifications. Retry'),
+            )
+          else if (_model.loading.value || _model.history.value == null)
+            const LinearProgressIndicator()
+          else
+            Column(
+              children: [
+                for (final entry in _model.history.value!)
+                  ListTile(
+                    title: Text(entry['type']?.toString() ?? 'Verification'),
+                    subtitle: Text(entry['status']?.toString() ?? ''),
+                  ),
+              ],
+            ),
         ],
       ),
     ),

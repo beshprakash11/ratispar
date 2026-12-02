@@ -1,5 +1,6 @@
 import 'package:just_audio/just_audio.dart';
 import 'package:video_player/video_player.dart';
+import 'package:get/get.dart';
 
 import '../core/api_repository.dart';
 
@@ -12,19 +13,28 @@ class MediaPlayerViewModel {
   bool _disposed = false;
   VideoPlayerController? video;
   AudioPlayer? audio;
-  late final ready = _open();
+  final loading = true.obs;
+  final error = RxnString();
 
   Future<void> _open() async {
-    final url = await _repository.mediaUrl(_id);
-    if (_disposed) return;
-    if (_isVideo) {
-      final player = video = VideoPlayerController.networkUrl(Uri.parse(url));
-      await player.initialize();
-    } else {
-      final player = audio = AudioPlayer();
-      await player.setUrl(url);
+    try {
+      final url = await _repository.mediaUrl(_id);
+      if (_disposed) return;
+      if (_isVideo) {
+        final player = video = VideoPlayerController.networkUrl(Uri.parse(url));
+        await player.initialize();
+      } else {
+        final player = audio = AudioPlayer();
+        await player.setUrl(url);
+      }
+    } catch (failure) {
+      error.value = failure.toString();
+    } finally {
+      loading.value = false;
     }
   }
+
+  void open() => _open();
 
   void dispose() {
     _disposed = true;

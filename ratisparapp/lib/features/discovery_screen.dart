@@ -325,6 +325,12 @@ class MemberDetails extends StatefulWidget {
 class _MemberDetailsState extends State<MemberDetails> {
   late final _model = MemberDetailsViewModel(widget.repository, widget.userId);
 
+  @override
+  void initState() {
+    super.initState();
+    _model.load();
+  }
+
   Future<void> _safety(bool block) async {
     const reasons = {
       'FakeProfile': 'Fake profile',
@@ -393,49 +399,46 @@ class _MemberDetailsState extends State<MemberDetails> {
         ),
       ],
     ),
-    body: FutureBuilder(
-      future: _model.profile,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
-          return const EmptyState(
-            Icons.person_off_outlined,
-            'This profile is unavailable.',
-          );
-        }
-        final profile = snapshot.data;
-        if (profile == null) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        return ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            SizedBox(
-              height: 360,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(28),
-                child: MemberPhoto(
-                  repository: widget.repository,
-                  mediaId: primaryPhoto(profile),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              displayName(profile),
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            if (profile['bio'] case final String bio) Text(bio),
-            for (final key in ['occupation', 'education', 'city', 'country'])
-              if (profile[key] case final String value) Text(value),
-            for (final prompt in jsonList(profile['prompts']))
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(prompt['prompt']?.toString() ?? ''),
-                subtitle: Text(prompt['answer']?.toString() ?? ''),
-              ),
-          ],
+    body: Obx(() {
+      if (_model.error.value != null) {
+        return const EmptyState(
+          Icons.person_off_outlined,
+          'This profile is unavailable.',
         );
-      },
-    ),
+      }
+      final profile = _model.profile.value;
+      if (profile == null) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          SizedBox(
+            height: 360,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: MemberPhoto(
+                repository: widget.repository,
+                mediaId: primaryPhoto(profile),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Text(
+            displayName(profile),
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          if (profile['bio'] case final String bio) Text(bio),
+          for (final key in ['occupation', 'education', 'city', 'country'])
+            if (profile[key] case final String value) Text(value),
+          for (final prompt in jsonList(profile['prompts']))
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(prompt['prompt']?.toString() ?? ''),
+              subtitle: Text(prompt['answer']?.toString() ?? ''),
+            ),
+        ],
+      );
+    }),
   );
 }

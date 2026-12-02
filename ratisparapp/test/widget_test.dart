@@ -301,7 +301,7 @@ void main() {
       );
       await client.establish(auth('access', 'refresh'));
       final model = VerificationViewModel(ApiRepository(client));
-      await model.history.value;
+      await model.reload();
       actions.clear();
 
       expect(
@@ -314,13 +314,14 @@ void main() {
         ),
         isTrue,
       );
-      await model.history.value;
+      await model.reload();
       expect(actions, [
         'POST /media/uploads',
         'PUT /media/uploads/upload/content',
         'POST /media/uploads/upload/complete',
         'GET /media/selfie/status',
         'POST /verifications',
+        'GET /verifications/me',
         'GET /verifications/me',
       ]);
       expect(model.hasEvidence, isFalse);

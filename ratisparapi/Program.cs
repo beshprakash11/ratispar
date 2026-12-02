@@ -110,6 +110,8 @@ namespace ratisparapi
             app.UseStatusCodePages();
             app.UseMiddleware<CorrelationIdMiddleware>();
             app.UseMiddleware<SecurityHeadersMiddleware>();
+            app.UseDefaultFiles();
+            app.UseStaticFiles();
             app.UseSerilogRequestLogging(o =>
             {
                 o.GetLevel = (ctx, _, ex) => ex is not null || ctx.Response.StatusCode >= 500
@@ -143,6 +145,7 @@ namespace ratisparapi
             app.UseMiddleware<ActivityTrackingMiddleware>();
 
             app.MapControllers();
+            app.MapFallbackToFile("index.html");
             var hangfireOptions = app.Configuration.GetSection(HangfireOptions.Section).Get<HangfireOptions>() ?? new HangfireOptions();
             if (hangfireOptions.Enabled && hangfireOptions.DashboardEnabled)
                 app.MapHangfireDashboard("/admin/hangfire", new DashboardOptions

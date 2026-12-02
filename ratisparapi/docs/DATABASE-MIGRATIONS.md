@@ -74,7 +74,7 @@ Hangfire creates and upgrades its own tables in schema `HangFire` on startup (`P
 
 ## SQLite (development and tests)
 
-`Database:Provider=Sqlite` (set in `appsettings.Development.json` and by the integration tests) uses a local SQLite file instead of SQL Server.
+`Database:Provider=Sqlite` is used by the integration tests. The checked-out development configuration uses SQL Server.
 
 - **No migrations.** The schema is created from the current model with `EnsureCreated` at startup. After model changes, delete the `.db` file (and its `-wal`/`-shm` files).
 - The migrations in `Persistence/Migrations` are SQL Server only, because the design-time factory always uses SQL Server. Generating them is unaffected by the SQLite mode.

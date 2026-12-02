@@ -4,3 +4,5 @@
 
 # flutter web
 flutter run -d chrome
+
+ASPNETCORE_ENVIRONMENT=Development dotnet run --project ratisparapi/ratisparapi.csproj --no-launch-profile -- --migrate

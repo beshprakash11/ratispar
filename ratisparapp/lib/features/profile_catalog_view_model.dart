@@ -8,7 +8,10 @@ class ProfileCatalogViewModel {
   final ApiRepository _repository;
   final Json _profile;
 
-  late final catalog = load();
+  final catalog =
+      Rxn<({List<Json> interests, List<Json> languages, List<Json> prompts})>();
+  final loading = false.obs;
+  final error = RxnString();
   final saving = false.obs;
 
   late final interests = jsonList(
@@ -24,15 +27,27 @@ class ProfileCatalogViewModel {
 
   Future<({List<Json> interests, List<Json> languages, List<Json> prompts})>
   load() async {
-    final responses = await Future.wait([
-      for (final path in ['/interests', '/languages', '/profile-prompts'])
-        _repository.list(path),
-    ]);
-    return (
-      interests: responses[0],
-      languages: responses[1],
-      prompts: responses[2],
-    );
+    loading.value = true;
+    error.value = null;
+    try {
+      final responses = await Future.wait([
+        _repository.interests(),
+        _repository.languages(),
+        _repository.profilePrompts(),
+      ]);
+      final result = (
+        interests: responses[0],
+        languages: responses[1],
+        prompts: responses[2],
+      );
+      catalog.value = result;
+      return result;
+    } catch (failure) {
+      error.value = failure.toString();
+      rethrow;
+    } finally {
+      loading.value = false;
+    }
   }
 
   Future<void> save() async {

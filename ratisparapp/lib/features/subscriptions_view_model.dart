@@ -27,9 +27,9 @@ class SubscriptionsViewModel {
     if (!_disposed) _feedback.add(event);
   }
 
-  void reload() => plans.value = _load();
-
-  late final plans = _load().obs;
+  final plans = Rxn<SubscriptionPlans>();
+  final loading = false.obs;
+  final error = RxnString();
   StreamSubscription<List<PurchaseDetails>>? _purchases;
   final _verifying = <String>{};
   final busy = false.obs;
@@ -41,6 +41,7 @@ class SubscriptionsViewModel {
   String get productKey => _apple ? 'appleProductId' : 'googleProductId';
 
   void start() {
+    reload();
     if (nativeStore) {
       _purchases = InAppPurchase.instance.purchaseStream.listen(
         _onPurchases,
@@ -77,6 +78,18 @@ class SubscriptionsViewModel {
       }
     }
     return (plans: plans, membership: membership, products: products);
+  }
+
+  Future<void> reload() async {
+    loading.value = true;
+    error.value = null;
+    try {
+      plans.value = await _load();
+    } catch (failure) {
+      error.value = failure.toString();
+    } finally {
+      loading.value = false;
+    }
   }
 
   Future<void> _onPurchases(List<PurchaseDetails> purchases) async {

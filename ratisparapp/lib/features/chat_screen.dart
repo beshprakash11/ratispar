@@ -447,6 +447,12 @@ class _MediaPlayerState extends State<MediaPlayer> {
   );
 
   @override
+  void initState() {
+    super.initState();
+    _model.open();
+  }
+
+  @override
   void dispose() {
     _model.dispose();
     super.dispose();
@@ -456,95 +462,91 @@ class _MediaPlayerState extends State<MediaPlayer> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.video ? 'Video' : 'Audio')),
     body: Center(
-      child: FutureBuilder(
-        future: _model.ready,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return const EmptyState(
-              Icons.error_outline,
-              'This media could not be played.',
-            );
-          }
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const CircularProgressIndicator();
-          }
-          final video = _model.video;
-          if (video != null) {
-            return ValueListenableBuilder(
-              valueListenable: video,
-              builder: (context, playback, _) => ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AspectRatio(
-                      aspectRatio: playback.aspectRatio,
-                      child: VideoPlayer(video),
+      child: Obx(() {
+        if (_model.error.value != null) {
+          return const EmptyState(
+            Icons.error_outline,
+            'This media could not be played.',
+          );
+        }
+        if (_model.loading.value) {
+          return const CircularProgressIndicator();
+        }
+        final video = _model.video;
+        if (video != null) {
+          return ValueListenableBuilder(
+            valueListenable: video,
+            builder: (context, playback, _) => ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AspectRatio(
+                    aspectRatio: playback.aspectRatio,
+                    child: VideoPlayer(video),
+                  ),
+                  VideoProgressIndicator(video, allowScrubbing: true),
+                  IconButton(
+                    icon: Icon(
+                      playback.isPlaying ? Icons.pause : Icons.play_arrow,
                     ),
-                    VideoProgressIndicator(video, allowScrubbing: true),
-                    IconButton(
-                      icon: Icon(
-                        playback.isPlaying ? Icons.pause : Icons.play_arrow,
-                      ),
-                      tooltip: playback.isPlaying ? 'Pause' : 'Play',
-                      onPressed: () =>
-                          playback.isPlaying ? video.pause() : video.play(),
-                    ),
-                  ],
-                ),
+                    tooltip: playback.isPlaying ? 'Pause' : 'Play',
+                    onPressed: () =>
+                        playback.isPlaying ? video.pause() : video.play(),
+                  ),
+                ],
               ),
-            );
-          }
-          final audio = _model.audio!;
-          return ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                StreamBuilder<Duration>(
-                  stream: audio.positionStream,
-                  builder: (context, snapshot) {
-                    final total = (audio.duration?.inMilliseconds ?? 0)
-                        .toDouble();
-                    final position = (snapshot.data?.inMilliseconds ?? 0)
-                        .toDouble();
-                    return Slider(
-                      value: position.clamp(0, total),
-                      max: total,
-                      onChanged: total == 0
-                          ? null
-                          : (value) => audio.seek(
-                              Duration(milliseconds: value.round()),
-                            ),
-                    );
-                  },
-                ),
-                StreamBuilder<PlayerState>(
-                  stream: audio.playerStateStream,
-                  builder: (context, snapshot) {
-                    final playing = snapshot.data?.playing == true;
-                    return IconButton(
-                      icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                      tooltip: playing ? 'Pause' : 'Play',
-                      onPressed: () async {
-                        if (playing) {
-                          await audio.pause();
-                        } else {
-                          if (audio.processingState ==
-                              ProcessingState.completed) {
-                            await audio.seek(Duration.zero);
-                          }
-                          await audio.play();
-                        }
-                      },
-                    );
-                  },
-                ),
-              ],
             ),
           );
-        },
-      ),
+        }
+        final audio = _model.audio!;
+        return ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              StreamBuilder<Duration>(
+                stream: audio.positionStream,
+                builder: (context, snapshot) {
+                  final total = (audio.duration?.inMilliseconds ?? 0)
+                      .toDouble();
+                  final position = (snapshot.data?.inMilliseconds ?? 0)
+                      .toDouble();
+                  return Slider(
+                    value: position.clamp(0, total),
+                    max: total,
+                    onChanged: total == 0
+                        ? null
+                        : (value) =>
+                              audio.seek(Duration(milliseconds: value.round())),
+                  );
+                },
+              ),
+              StreamBuilder<PlayerState>(
+                stream: audio.playerStateStream,
+                builder: (context, snapshot) {
+                  final playing = snapshot.data?.playing == true;
+                  return IconButton(
+                    icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                    tooltip: playing ? 'Pause' : 'Play',
+                    onPressed: () async {
+                      if (playing) {
+                        await audio.pause();
+                      } else {
+                        if (audio.processingState ==
+                            ProcessingState.completed) {
+                          await audio.seek(Duration.zero);
+                        }
+                        await audio.play();
+                      }
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      }),
     ),
   );
 }
