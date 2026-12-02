@@ -13,7 +13,7 @@ using ratisparapi.Infrastructure.Persistence;
 namespace ratisparapi.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261202133925_ApiMigration")]
+    [Migration("20261202155107_ApiMigration")]
     partial class ApiMigration
     {
         /// <inheritdoc />
