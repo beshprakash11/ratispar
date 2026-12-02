@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../core/api_repository.dart';
+import '../core/app_theme.dart';
+import '../core/design.dart';
 import 'ui.dart';
 import 'settings_view_model.dart';
 import 'verification_screen.dart';
@@ -16,6 +18,7 @@ class SettingsScreen extends StatelessWidget {
     appBar: AppBar(title: const Text('Settings')),
     body: ListView(
       children: [
+        const _AppearanceCard(),
         for (final setting in const [
           (
             'Discovery preferences',
@@ -313,5 +316,111 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         child: const Text('Delete account'),
       ),
     ],
+  );
+}
+
+/// Appearance customization (theme mode + accent) wired to [ThemeController].
+class _AppearanceCard extends StatelessWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Get.find<ThemeController>();
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: const EdgeInsets.fromLTRB(
+        RSpace.lg,
+        RSpace.lg,
+        RSpace.lg,
+        RSpace.sm,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(RSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Appearance', style: text.titleMedium),
+            const SizedBox(height: RSpace.md),
+            Obx(
+              () => SegmentedButton<ThemeMode>(
+                segments: const [
+                  ButtonSegment(
+                    value: ThemeMode.light,
+                    icon: Icon(Icons.light_mode_outlined),
+                    label: Text('Light'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.dark,
+                    icon: Icon(Icons.dark_mode_outlined),
+                    label: Text('Dark'),
+                  ),
+                  ButtonSegment(
+                    value: ThemeMode.system,
+                    icon: Icon(Icons.brightness_auto_outlined),
+                    label: Text('System'),
+                  ),
+                ],
+                selected: {theme.mode.value},
+                onSelectionChanged: (selection) =>
+                    theme.setMode(selection.first),
+              ),
+            ),
+            const SizedBox(height: RSpace.lg),
+            Text('Accent color', style: text.labelLarge),
+            const SizedBox(height: RSpace.sm),
+            Obx(
+              () => Wrap(
+                spacing: RSpace.md,
+                runSpacing: RSpace.sm,
+                children: [
+                  for (final option in kAccentOptions)
+                    _Swatch(
+                      color: option.color,
+                      selected:
+                          theme.accent.value.toARGB32() ==
+                          option.color.toARGB32(),
+                      onTap: () => theme.setAccent(option.color),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(RRadius.pill),
+    onTap: onTap,
+    child: Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        color: color,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected
+              ? Theme.of(context).colorScheme.onSurface
+              : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: selected
+          ? const Icon(Icons.check, size: 18, color: Colors.black)
+          : null,
+    ),
   );
 }

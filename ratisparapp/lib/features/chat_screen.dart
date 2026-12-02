@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
 import '../core/realtime.dart';
+import '../core/design.dart';
 import 'ui.dart';
 
 import 'chat_view_model.dart';
@@ -230,7 +231,14 @@ class _ChatScreenState extends State<ChatScreen> {
                           )
                   : ListView.builder(
                       reverse: true,
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.symmetric(
+                        horizontal:
+                            ((MediaQuery.sizeOf(context).width - 760) / 2).clamp(
+                              16,
+                              double.infinity,
+                            ),
+                        vertical: 16,
+                      ),
                       itemCount: messages.length + (more ? 1 : 0),
                       itemBuilder: (context, index) {
                         if (index == messages.length) {
@@ -241,6 +249,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         }
                         final message = messages[index];
                         final own = message['senderId'] == _viewModel.userId;
+                        final scheme = Theme.of(context).colorScheme;
                         return Align(
                           alignment: own
                               ? Alignment.centerRight
@@ -251,8 +260,20 @@ class _ChatScreenState extends State<ChatScreen> {
                                 : () => _messageActions(message, own),
                             child: Card(
                               color: own
-                                  ? const Color(0xff513544)
-                                  : const Color(0xff312433),
+                                  ? scheme.primary.withValues(alpha: 0.22)
+                                  : scheme.surfaceContainerHighest,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.only(
+                                  topLeft: const Radius.circular(RRadius.lg),
+                                  topRight: const Radius.circular(RRadius.lg),
+                                  bottomLeft: Radius.circular(
+                                    own ? RRadius.lg : RRadius.xs,
+                                  ),
+                                  bottomRight: Radius.circular(
+                                    own ? RRadius.xs : RRadius.lg,
+                                  ),
+                                ),
+                              ),
                               child: Padding(
                                 padding: const EdgeInsets.all(12),
                                 child: Column(

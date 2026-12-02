@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
+import '../core/design.dart';
 import 'ui.dart';
 
 import 'discovery_view_model.dart';
@@ -201,6 +202,38 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         profile['city'],
         profile['country'],
       ].whereType<String>().join(', ');
+      final card = _photoCard(entry, profile, name, age, location, locked);
+      final actions = _actionBar(entry, locked);
+      if (context.isDesktop) {
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1120),
+            child: Padding(
+              padding: const EdgeInsets.all(RSpace.xl),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      children: [
+                        Expanded(child: card),
+                        const SizedBox(height: RSpace.lg),
+                        actions,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: RSpace.xl),
+                  Expanded(
+                    flex: 4,
+                    child: _aboutPanel(context, profile, name, age, location),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -208,102 +241,9 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
             child: Column(
               children: [
-                Expanded(
-                  child: GestureDetector(
-                    onHorizontalDragEnd: locked
-                        ? null
-                        : (details) {
-                            final speed = details.primaryVelocity ?? 0;
-                            if (speed.abs() > 250) {
-                              _react(entry, speed > 0 ? null : 'pass');
-                            }
-                          },
-                    onTap: () async {
-                      final blocked = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(
-                          builder: (_) => MemberDetails(
-                            widget.repository,
-                            profile['id'] as String,
-                          ),
-                        ),
-                      );
-                      if (blocked == true && mounted) {
-                        _viewModel.hideMember(entry);
-                      }
-                    },
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(32),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          MemberPhoto(
-                            repository: widget.repository,
-                            mediaId: primaryPhoto(profile),
-                          ),
-                          const DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Colors.transparent, Color(0xe6161019)],
-                                stops: [.35, 1],
-                              ),
-                            ),
-                          ),
-                          Positioned(
-                            left: 24,
-                            right: 24,
-                            bottom: 24,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  age == null ? name : '$name, $age',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.headlineMedium,
-                                ),
-                                if (location.isNotEmpty) Text(location),
-                                if (profile['bio'] case final String bio)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                      bio,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 10,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: locked ? null : () => _react(entry, 'pass'),
-                      icon: const Icon(Icons.close),
-                      label: const Text('Pass'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: locked ? null : () => _react(entry, 'super'),
-                      icon: const Icon(Icons.star_outline),
-                      label: const Text('Super like'),
-                    ),
-                    FilledButton.icon(
-                      onPressed: locked ? null : () => _react(entry, null),
-                      icon: const Icon(Icons.favorite_border),
-                      label: const Text('Like'),
-                    ),
-                  ],
-                ),
+                Expanded(child: card),
+                const SizedBox(height: RSpace.lg),
+                actions,
               ],
             ),
           ),
@@ -311,6 +251,205 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
       );
     }),
   );
+
+  Widget _photoCard(
+    Json entry,
+    Json profile,
+    String name,
+    Object? age,
+    String location,
+    bool locked,
+  ) => GestureDetector(
+    onHorizontalDragEnd: locked
+        ? null
+        : (details) {
+            final speed = details.primaryVelocity ?? 0;
+            if (speed.abs() > 250) {
+              _react(entry, speed > 0 ? null : 'pass');
+            }
+          },
+    onTap: () async {
+      final blocked = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) =>
+              MemberDetails(widget.repository, profile['id'] as String),
+        ),
+      );
+      if (blocked == true && mounted) _viewModel.hideMember(entry);
+    },
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(RRadius.xl),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          MemberPhoto(
+            repository: widget.repository,
+            mediaId: primaryPhoto(profile),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Color(0xe6161019)],
+                stops: [.35, 1],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: 24,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  age == null ? name : '$name, $age',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (location.isNotEmpty)
+                  Text(
+                    location,
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                if (profile['bio'] case final String bio)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      bio,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _actionBar(Json entry, bool locked) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      _CircleAction(
+        icon: Icons.close_rounded,
+        color: Colors.redAccent,
+        tooltip: 'Pass',
+        size: 60,
+        onTap: locked ? null : () => _react(entry, 'pass'),
+      ),
+      const SizedBox(width: RSpace.xl),
+      _CircleAction(
+        icon: Icons.star_rounded,
+        color: const Color(0xff7DA8FF),
+        tooltip: 'Super like',
+        size: 52,
+        onTap: locked ? null : () => _react(entry, 'super'),
+      ),
+      const SizedBox(width: RSpace.xl),
+      _CircleAction(
+        icon: Icons.favorite_rounded,
+        color: Theme.of(context).colorScheme.primary,
+        tooltip: 'Like',
+        size: 60,
+        onTap: locked ? null : () => _react(entry, null),
+      ),
+    ],
+  );
+
+  Widget _aboutPanel(
+    BuildContext context,
+    Json profile,
+    String name,
+    Object? age,
+    String location,
+  ) {
+    final text = Theme.of(context).textTheme;
+    final interestsRaw = profile['interests'];
+    final interests = interestsRaw is List ? interestsRaw : const [];
+    final prompts = jsonList(profile['prompts']);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(RSpace.xl),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                age == null ? name : '$name, $age',
+                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (location.isNotEmpty) ...[
+                const SizedBox(height: RSpace.xs),
+                Row(
+                  children: [
+                    const Icon(Icons.place_outlined, size: 18),
+                    const SizedBox(width: 4),
+                    Flexible(child: Text(location)),
+                  ],
+                ),
+              ],
+              if (profile['bio'] case final String bio) ...[
+                const SizedBox(height: RSpace.lg),
+                Text(bio),
+              ],
+              for (final key in const ['occupation', 'education'])
+                if (profile[key] case final String value) ...[
+                  const SizedBox(height: RSpace.sm),
+                  Row(
+                    children: [
+                      Icon(
+                        key == 'occupation'
+                            ? Icons.work_outline
+                            : Icons.school_outlined,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(value)),
+                    ],
+                  ),
+                ],
+              if (interests.isNotEmpty) ...[
+                const SizedBox(height: RSpace.lg),
+                Text('Interests', style: text.labelLarge),
+                const SizedBox(height: RSpace.sm),
+                Wrap(
+                  spacing: RSpace.sm,
+                  runSpacing: RSpace.sm,
+                  children: [
+                    for (final interest in interests)
+                      Chip(
+                        label: Text(
+                          interest is Map
+                              ? (interest['name']?.toString() ??
+                                    interest['interest']?.toString() ??
+                                    '')
+                              : interest.toString(),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              for (final prompt in prompts) ...[
+                const SizedBox(height: RSpace.lg),
+                Text(
+                  prompt['prompt']?.toString() ?? '',
+                  style: text.labelMedium,
+                ),
+                const SizedBox(height: RSpace.xs),
+                Text(prompt['answer']?.toString() ?? '', style: text.bodyLarge),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class MemberDetails extends StatefulWidget {
@@ -441,4 +580,46 @@ class _MemberDetailsState extends State<MemberDetails> {
       );
     }),
   );
+}
+
+/// Round action button used by the discovery deck.
+class _CircleAction extends StatelessWidget {
+  const _CircleAction({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onTap,
+    this.size = 56,
+  });
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        shape: const CircleBorder(),
+        color: Theme.of(context).colorScheme.surface,
+        elevation: enabled ? 2 : 0,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(
+              icon,
+              color: enabled ? color : Theme.of(context).disabledColor,
+              size: size * .5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

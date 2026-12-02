@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'auth_theme.dart';
+import '../core/design.dart';
 import 'auth_view_model.dart';
 import 'ui.dart';
 
@@ -363,42 +363,47 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => AuthTheme(
-    child: Scaffold(
-      appBar: AppBar(backgroundColor: authBackground),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, viewport) => SingleChildScrollView(
-            controller: _scroll,
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (viewport.maxHeight - 40).clamp(
-                  0.0,
-                  double.infinity,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(backgroundColor: Colors.transparent, elevation: 0),
+      body: CosmicBackground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, viewport) => SingleChildScrollView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: (viewport.maxHeight - 40).clamp(
+                    0.0,
+                    double.infinity,
+                  ),
                 ),
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 500),
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    elevation: 0,
-                    color: authSurface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(26),
-                      side: const BorderSide(color: authOutline),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.all(
-                        viewport.maxWidth < 400 ? 18 : 28,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      elevation: 0,
+                      color: scheme.surface.withValues(alpha: 0.88),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(RRadius.xl),
+                        side: BorderSide(color: scheme.outline),
                       ),
-                      child: AutofillGroup(
-                        child: Form(
-                          key: _form,
-                          child: Builder(
-                            builder: (context) =>
-                                Obx(() => _formContent(context)),
+                      child: Padding(
+                        padding: EdgeInsets.all(
+                          viewport.maxWidth < 400 ? 18 : 28,
+                        ),
+                        child: AutofillGroup(
+                          child: Form(
+                            key: _form,
+                            child: Builder(
+                              builder: (context) =>
+                                  Obx(() => _formContent(context)),
+                            ),
                           ),
                         ),
                       ),
@@ -410,8 +415,8 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _EmailDialog extends StatefulWidget {

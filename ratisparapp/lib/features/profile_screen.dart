@@ -144,7 +144,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return RefreshIndicator(
         onRefresh: _viewModel.load,
         child: ListView(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.symmetric(
+            horizontal:
+                ((MediaQuery.sizeOf(context).width - 720) / 2).clamp(
+                  20,
+                  double.infinity,
+                ),
+            vertical: 20,
+          ),
           children: [
             Text(
               displayName(profile),

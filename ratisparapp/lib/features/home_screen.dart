@@ -6,8 +6,11 @@ import 'package:get/get.dart';
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
 import '../core/realtime.dart';
+import '../core/app_shell.dart';
+import '../core/design.dart';
 import 'chat_screen.dart';
 import 'discovery_screen.dart';
+import 'settings_screen.dart';
 import 'home_view_model.dart';
 import 'profile_screen.dart';
 import 'ui.dart';
@@ -52,6 +55,74 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (_) =>
             ChatScreen(widget.repository, _model.realtime, id, name),
       ),
+    );
+  }
+
+  /// Selected conversation for the desktop split-view messenger (id, name).
+  final _activeChat = Rxn<(String, String)>();
+
+  void _openConversation(String id, String name) {
+    if (context.isDesktop) {
+      _activeChat.value = (id, name);
+    } else {
+      _openChat(id, name);
+    }
+  }
+
+  Widget _messagesTab() {
+    final list = _ListScreen(
+      widget.repository,
+      _model.realtime,
+      title: 'Messages',
+      path: '/conversations',
+      events: const {
+        'ReceiveMessage',
+        'MessageSent',
+        'ConversationUpdated',
+        'NewMatch',
+        'Reconnected',
+      },
+      empty: 'No conversations yet.',
+      item: (item) {
+        final profile = jsonObject(item['otherUser']);
+        final last = item['lastMessage'];
+        final unread = item['unreadCount'] as int? ?? 0;
+        return _member(
+          profile,
+          subtitle: unread > 0
+              ? '$unread unread'
+              : last is Map
+              ? last['content'] as String? ?? 'Attachment'
+              : 'Start a conversation',
+          tap: () =>
+              _openConversation(item['id'] as String, displayName(profile)),
+        );
+      },
+    );
+    if (!context.isDesktop) return list;
+    return Row(
+      children: [
+        SizedBox(width: 360, child: list),
+        const VerticalDivider(width: 1, thickness: 1),
+        Expanded(
+          child: Obx(() {
+            final chat = _activeChat.value;
+            if (chat == null) {
+              return const EmptyState(
+                Icons.forum_outlined,
+                'Select a conversation to start chatting.',
+              );
+            }
+            return ChatScreen(
+              widget.repository,
+              _model.realtime,
+              chat.$1,
+              chat.$2,
+              key: ValueKey(chat.$1),
+            );
+          }),
+        ),
+      ],
     );
   }
 
@@ -164,34 +235,7 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
-      2 => _ListScreen(
-        widget.repository,
-        _model.realtime,
-        title: 'Messages',
-        path: '/conversations',
-        events: const {
-          'ReceiveMessage',
-          'MessageSent',
-          'ConversationUpdated',
-          'NewMatch',
-          'Reconnected',
-        },
-        empty: 'No conversations yet.',
-        item: (item) {
-          final profile = jsonObject(item['otherUser']);
-          final last = item['lastMessage'];
-          final unread = item['unreadCount'] as int? ?? 0;
-          return _member(
-            profile,
-            subtitle: unread > 0
-                ? '$unread unread'
-                : last is Map
-                ? last['content'] as String? ?? 'Attachment'
-                : 'Start a conversation',
-            tap: () => _openChat(item['id'] as String, displayName(profile)),
-          );
-        },
-      ),
+      2 => _messagesTab(),
       3 => _ListScreen(
         widget.repository,
         _model.realtime,
@@ -226,36 +270,93 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       _ => ProfileScreen(widget.repository),
     };
-    return Scaffold(
+    return AppShell(
+      selectedIndex: tab,
+      onSelect: _model.selectTab,
+      brand: const _BrandMark(),
+      secondary: const [
+        NavItem(
+          icon: Icons.thumb_up_alt_outlined,
+          selectedIcon: Icons.thumb_up_alt,
+          label: 'Likes',
+        ),
+        NavItem(
+          icon: Icons.settings_outlined,
+          selectedIcon: Icons.settings,
+          label: 'Settings',
+        ),
+      ],
+      onSelectSecondary: (index) {
+        if (index == 0) {
+          _likes();
+        } else {
+          _openSettings();
+        }
+      },
+      primary: const [
+        NavItem(
+          icon: Icons.explore_outlined,
+          selectedIcon: Icons.explore,
+          label: 'Discover',
+        ),
+        NavItem(
+          icon: Icons.favorite_border,
+          selectedIcon: Icons.favorite,
+          label: 'Matches',
+        ),
+        NavItem(
+          icon: Icons.chat_bubble_outline,
+          selectedIcon: Icons.chat_bubble,
+          label: 'Messages',
+        ),
+        NavItem(
+          icon: Icons.notifications_none,
+          selectedIcon: Icons.notifications,
+          label: 'Alerts',
+        ),
+        NavItem(
+          icon: Icons.person_outline,
+          selectedIcon: Icons.person,
+          label: 'Profile',
+        ),
+      ],
       body: KeyedSubtree(key: ValueKey(tab), child: page),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: _model.selectTab,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.explore_outlined),
-            label: 'Discover',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_border),
-            label: 'Matches',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.chat_bubble_outline),
-            label: 'Messages',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.notifications_none),
-            label: 'Alerts',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
-          ),
-        ],
-      ),
     );
   });
+
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(widget.repository),
+      ),
+    );
+  }
+}
+
+/// Compact brand lockup for the desktop sidebar / tablet rail.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Image.asset('icons/app_logo.png', height: 28, filterQuality: FilterQuality.medium),
+      const SizedBox(width: RSpace.sm),
+      ShaderMask(
+        shaderCallback: (rect) => RGradients.brand.createShader(rect),
+        child: const Text(
+          'Ratispar',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+            letterSpacing: 0.2,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _ListScreen extends StatefulWidget {
