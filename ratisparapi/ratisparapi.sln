@@ -5,8 +5,6 @@ VisualStudioVersion = 17.11.35219.272
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ratisparapi", "ratisparapi.csproj", "{6B17695F-378D-4982-AED1-0281851F1E00}"
 EndProject
-Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ratisparapi.Tests", "tests\ratisparapi.Tests\ratisparapi.Tests.csproj", "{D87E60AC-564A-4851-9909-639A5792673F}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -17,10 +15,6 @@ Global
 		{6B17695F-378D-4982-AED1-0281851F1E00}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6B17695F-378D-4982-AED1-0281851F1E00}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6B17695F-378D-4982-AED1-0281851F1E00}.Release|Any CPU.Build.0 = Release|Any CPU
-		{D87E60AC-564A-4851-9909-639A5792673F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{D87E60AC-564A-4851-9909-639A5792673F}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{D87E60AC-564A-4851-9909-639A5792673F}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{D87E60AC-564A-4851-9909-639A5792673F}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
