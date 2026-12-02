@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
+import '../core/design.dart';
 import 'ui.dart';
 import 'subscriptions_view_model.dart';
 
@@ -58,7 +59,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
       return Obx(() {
         final busy = _model.busy.value;
         return ListView(
-          padding: const EdgeInsets.all(20),
+          padding: centeredContentPadding(context),
           children: [
             if (active is Map)
               ListTile(

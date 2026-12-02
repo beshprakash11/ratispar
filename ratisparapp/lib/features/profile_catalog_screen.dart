@@ -5,6 +5,7 @@ import 'profile_catalog_view_model.dart';
 
 import '../core/api_client.dart';
 import '../core/api_repository.dart';
+import '../core/design.dart';
 import 'ui.dart';
 
 class ProfileCatalogScreen extends StatefulWidget {
@@ -83,7 +84,7 @@ class _ProfileCatalogScreenState extends State<ProfileCatalogScreen> {
       }
       return Obx(
         () => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: centeredContentPadding(context),
           children: [
             _choices(
               'Interests',

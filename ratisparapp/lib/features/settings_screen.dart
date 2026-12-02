@@ -17,6 +17,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Settings')),
     body: ListView(
+      padding: centeredContentPadding(context, vertical: 8),
       children: [
         const _AppearanceCard(),
         for (final setting in const [
@@ -251,6 +252,7 @@ class _BlockedMembersState extends State<_BlockedMembers> {
         );
       }
       return ListView(
+        padding: centeredContentPadding(context),
         children: [
           for (final item in items)
             ListTile(

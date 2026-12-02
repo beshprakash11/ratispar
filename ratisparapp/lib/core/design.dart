@@ -36,6 +36,7 @@ abstract final class RSpace {
 
 /// Corner radii.
 abstract final class RRadius {
+  static const xs = 4.0;
   static const sm = 12.0;
   static const md = 16.0;
   static const lg = 20.0;
@@ -129,6 +130,20 @@ class CosmicBackground extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Padding that centers a list's content at [maxWidth] on wide screens and
+/// keeps a comfortable gutter on narrow ones — the standard page inset.
+EdgeInsets centeredContentPadding(
+  BuildContext context, {
+  double maxWidth = 720,
+  double horizontalMin = 20,
+  double vertical = 20,
+}) {
+  final side = ((MediaQuery.sizeOf(context).width - maxWidth) / 2)
+      .clamp(horizontalMin, double.infinity)
+      .toDouble();
+  return EdgeInsets.symmetric(horizontal: side, vertical: vertical);
 }
 
 /// Convenience responsive helpers.

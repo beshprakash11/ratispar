@@ -174,6 +174,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: const Text('Edit profile'),
               ),
             ),
+            const SizedBox(height: 16),
+            _VisibilityControls(profile: profile, onSave: _viewModel.save),
+            const SizedBox(height: 4),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Interests, languages and prompts'),
@@ -345,4 +348,49 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
       ),
     ],
   );
+}
+
+/// Discovery visibility and incognito toggles, wired to PATCH /users/me.
+class _VisibilityControls extends StatelessWidget {
+  const _VisibilityControls({required this.profile, required this.onSave});
+  final Json profile;
+  final Future<void> Function(Json) onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final visible =
+        (profile['profileVisibility']?.toString() ?? 'Visible') == 'Visible';
+    final incognito = profile['isIncognito'] == true;
+    Future<void> save(Json changes) async {
+      try {
+        await onSave(changes);
+      } catch (error) {
+        if (context.mounted) showFailure(context, error);
+      }
+    }
+
+    return Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('Show me in Discovery'),
+            subtitle: const Text(
+              'Turn off to hide your profile from new people.',
+            ),
+            value: visible,
+            onChanged: (value) =>
+                save({'profileVisibility': value ? 'Visible' : 'Hidden'}),
+          ),
+          SwitchListTile(
+            title: const Text('Incognito mode'),
+            subtitle: const Text(
+              'Browse privately — you appear only to people you like. (Premium)',
+            ),
+            value: incognito,
+            onChanged: (value) => save({'isIncognito': value}),
+          ),
+        ],
+      ),
+    );
+  }
 }

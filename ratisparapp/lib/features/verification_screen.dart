@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api_repository.dart';
+import '../core/design.dart';
 import 'ui.dart';
 import 'verification_view_model.dart';
 
@@ -48,7 +49,7 @@ class _VerificationScreenState extends State<VerificationScreen> {
     appBar: AppBar(title: const Text('Profile verification')),
     body: Obx(
       () => ListView(
-        padding: const EdgeInsets.all(20),
+        padding: centeredContentPadding(context),
         children: [
           Text(
             'Verify with a selfie',
