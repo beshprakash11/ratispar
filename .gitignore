@@ -39,5 +39,5 @@ ratisparapi/build-*.log
 ratisparapi/build-errors.txt
 ratisparapi/test-output.log
 ratisparapi/wwwroot/
-release/
+ratisparapi/publish/
 
