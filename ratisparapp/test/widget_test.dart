@@ -52,7 +52,7 @@ void main() {
       expect(find.text('Welcome back'), findsOneWidget);
       expect(
         find.text('This build needs an API_BASE_URL before you can sign in.'),
-        findsOneWidget,
+        findsNothing,
       );
       await tester.pageBack();
       await tester.pumpAndSettle();

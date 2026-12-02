@@ -133,7 +133,7 @@ class _AuthScreenState extends State<AuthScreen> {
     autofillHints: [autofill],
     enabled: !_model.busy.value,
     textInputAction: last ? TextInputAction.done : TextInputAction.next,
-    onFieldSubmitted: last && _model.configured ? (_) => _submit() : null,
+    onFieldSubmitted: last ? (_) => _submit() : null,
     keyboardType: input,
     autocorrect: false,
     decoration: InputDecoration(
@@ -268,10 +268,6 @@ class _AuthScreenState extends State<AuthScreen> {
             onPressed: widget.viewModel.restore,
             child: Text('$error Retry saved session'),
           ),
-        if (!_model.configured)
-          const Text(
-            'This build needs an API_BASE_URL before you can sign in.',
-          ),
         if (_register) ...[
           _field(
             _firstName,
@@ -317,7 +313,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
         if (_register) ..._registrationDetails(context, busy),
         FilledButton(
-          onPressed: busy || !_model.configured ? null : _submit,
+          onPressed: busy ? null : _submit,
           child: Text(
             busy
                 ? 'Please wait…'

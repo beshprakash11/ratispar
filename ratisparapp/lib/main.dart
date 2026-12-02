@@ -12,7 +12,12 @@ import 'features/welcome_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final base = const String.fromEnvironment('API_BASE_URL').trim();
+  // A local backend is the zero-configuration development default. Production
+  // builds can still override this with --dart-define=API_BASE_URL=...
+  final base = const String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://localhost:7168/api/v1',
+  ).trim();
   final normalized = base.replaceFirst(RegExp(r'/+$'), '');
   final client = Get.put(ApiClient(normalized), permanent: true);
   final repository = Get.put(ApiRepository(client), permanent: true);

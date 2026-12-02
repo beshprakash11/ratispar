@@ -15,7 +15,7 @@ Supply a real API origin for each environment. The example hostname above is a p
 
 | Build define | Purpose |
 | --- | --- |
-| `API_BASE_URL` | Required HTTPS API URL ending in `/api/v1`. |
+| `API_BASE_URL` | Optional API URL ending in `/api/v1`; defaults to the local development API at `https://localhost:7168/api/v1`. |
 | `SIGNALR_HUB_URL` | Optional hub URL. Defaults to `/hubs/chat` on the API origin. |
 | `TERMS_URL`, `PRIVACY_URL` | HTTPS links to the policies shown during registration. |
 | `TERMS_VERSION`, `PRIVACY_VERSION` | Must match the backend consent versions. Defaults to `1.0`. |
